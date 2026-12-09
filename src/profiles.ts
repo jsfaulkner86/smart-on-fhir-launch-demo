@@ -23,7 +23,7 @@ const PUBLIC_SANDBOX: Profile = {
   clientId: "smart-on-fhir-launch-demo",
   smartVersion: 2,
   acceptsSimSegment: true,
-  tested: null,
+  tested: { date: "2026-12-09", checked: "EHR and standalone launch, lab results table (automated in CI)" },
 };
 
 const VENDORS: { id: Exclude<Profile["id"], "smart-health-it">; label: string; smartVersion: 1 | 2 }[] = [

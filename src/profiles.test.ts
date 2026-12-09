@@ -42,6 +42,23 @@ describe("resolveProfile", () => {
     expect(resolveProfile("https://launch.smarthealthit.org.evil.example/v/r4/fhir", ps)).toBeNull();
   });
 
+  it("accepts the public sandbox's launch-options form: one sim segment before /fhir", () => {
+    const iss = "https://launch.smarthealthit.org/v/r4/sim/WzMsIiIsIiIsIkFVVE8iXQ/fhir";
+    expect(resolveProfile(iss, ps)?.id).toBe("smart-health-it");
+  });
+
+  it("refuses sim paths with extra segments or on other hosts", () => {
+    expect(resolveProfile("https://launch.smarthealthit.org/v/r4/sim/a/b/fhir", ps)).toBeNull();
+    expect(resolveProfile("https://launch.smarthealthit.org/v/r4/sim//fhir", ps)).toBeNull();
+    expect(resolveProfile("https://evil.example/v/r4/sim/abc/fhir", ps)).toBeNull();
+    expect(resolveProfile("http://launch.smarthealthit.org/v/r4/sim/abc/fhir", ps)).toBeNull();
+  });
+
+  it("does not accept sim paths for vendor profiles", () => {
+    const vs = loadProfiles({ VITE_EPIC_ISS: "https://x.example/api/FHIR/R4", VITE_EPIC_CLIENT_ID: "abc" });
+    expect(resolveProfile("https://x.example/api/sim/abc/FHIR/R4", vs)).toBeNull();
+  });
+
   it("refuses text that is not a URL", () => {
     expect(resolveProfile("not a url", ps)).toBeNull();
   });

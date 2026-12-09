@@ -5,6 +5,11 @@ export type Profile = {
   iss: string;
   clientId: string;
   smartVersion: 1 | 2;
+  /**
+   * Public sandbox only: also accept `<iss minus /fhir>/sim/<one segment>/fhir`, the form the
+   * SMART Health IT launcher uses to carry its launch options in the server address.
+   */
+  acceptsSimSegment?: boolean;
   /** Set only after a real, recorded run against this server. */
   tested: { date: string; checked: string } | null;
 };
@@ -17,6 +22,7 @@ const PUBLIC_SANDBOX: Profile = {
   iss: "https://launch.smarthealthit.org/v/r4/fhir",
   clientId: "smart-on-fhir-launch-demo",
   smartVersion: 2,
+  acceptsSimSegment: true,
   tested: null,
 };
 
@@ -54,5 +60,15 @@ function normalize(url: string): string | null {
 export function resolveProfile(iss: string, profiles: Profile[]): Profile | null {
   const wanted = normalize(iss);
   if (wanted === null) return null;
-  return profiles.find((p) => normalize(p.iss) === wanted) ?? null;
+  return (
+    profiles.find((p) => {
+      const allowed = normalize(p.iss);
+      if (allowed === null) return false;
+      if (allowed === wanted) return true;
+      if (!p.acceptsSimSegment || !allowed.endsWith("/fhir")) return false;
+      const root = allowed.slice(0, -"/fhir".length);
+      const rest = wanted.startsWith(`${root}/sim/`) ? wanted.slice(`${root}/sim/`.length) : null;
+      return rest !== null && /^[A-Za-z0-9_=-]+\/fhir$/.test(rest);
+    }) ?? null
+  );
 }

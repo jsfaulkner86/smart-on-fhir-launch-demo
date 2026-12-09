@@ -4,6 +4,7 @@
  * and say "not provided" instead of leaving a blank or printing "undefined".
  */
 export const NOT_PROVIDED = "not provided";
+const UNSUPPORTED = "value in a format this demo does not display";
 
 export type LabRow = {
   id: string;
@@ -15,7 +16,7 @@ export type LabRow = {
   range: string;
   flag: string;
   effective: string;
-  state: "current" | "corrected" | "preliminary" | "withdrawn";
+  state: "current" | "corrected" | "preliminary" | "withdrawn" | "unknown";
 };
 
 const LOINC = "http://loinc.org";
@@ -37,28 +38,38 @@ function value(o: fhir4.Observation): { value: string; units: string } {
       units: q.unit ?? q.code ?? NOT_PROVIDED,
     };
   }
+  const ratio = o.valueRatio;
   const shown =
     o.valueString ??
     text(o.valueCodeableConcept) ??
     (o.valueBoolean === undefined ? undefined : o.valueBoolean ? "Yes" : "No") ??
     (o.valueInteger === undefined ? undefined : String(o.valueInteger)) ??
+    (ratio ? `${num(ratio.numerator) ?? "?"}:${num(ratio.denominator) ?? "?"}` : undefined) ??
+    (o.valueRange ? bounds(o.valueRange.low, o.valueRange.high) : undefined) ??
+    o.valueDateTime ??
+    o.valueTime ??
+    // A value the lab did send, in a type this demo doesn't render: never claim it is missing.
+    (Object.keys(o).some((k) => k.startsWith("value")) ? UNSUPPORTED : undefined) ??
     text(o.dataAbsentReason) ??
     NOT_PROVIDED;
   return { value: shown, units: NOT_PROVIDED };
 }
 
-function range(o: fhir4.Observation): string {
-  const r = o.referenceRange?.[0];
-  if (!r) return NOT_PROVIDED;
-  if (r.text) return r.text;
-  const low = num(r.low);
-  const high = num(r.high);
-  const unit = r.high?.unit ?? r.low?.unit;
+function bounds(lowQ: fhir4.Quantity | undefined, highQ: fhir4.Quantity | undefined): string | undefined {
+  const low = num(lowQ);
+  const high = num(highQ);
+  const unit = highQ?.unit ?? lowQ?.unit;
   const suffix = unit ? ` ${unit}` : "";
   if (low !== undefined && high !== undefined) return `${low}–${high}${suffix}`;
   if (low !== undefined) return `≥${low}${suffix}`;
   if (high !== undefined) return `≤${high}${suffix}`;
-  return NOT_PROVIDED;
+  return undefined;
+}
+
+function range(o: fhir4.Observation): string {
+  const r = o.referenceRange?.[0];
+  if (!r) return NOT_PROVIDED;
+  return r.text ?? bounds(r.low, r.high) ?? NOT_PROVIDED;
 }
 
 function state(status: fhir4.Observation["status"]): LabRow["state"] {
@@ -72,8 +83,10 @@ function state(status: fhir4.Observation["status"]): LabRow["state"] {
     case "preliminary":
     case "registered":
       return "preliminary";
-    default:
+    case "final":
       return "current";
+    default:
+      return "unknown"; // never let an unknown or missing status look final
   }
 }
 
@@ -103,7 +116,7 @@ export function toRows(observations: fhir4.Observation[], reports: fhir4.Diagnos
       loinc: o.code?.coding?.find((c) => c.system === LOINC)?.code ?? null,
       ...value(o),
       range: range(o),
-      flag: o.interpretation?.[0]?.coding?.[0]?.code ?? "",
+      flag: text(o.interpretation?.[0]) ?? "",
       effective: effective(o),
       state: state(o.status),
     };

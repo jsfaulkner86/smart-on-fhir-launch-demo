@@ -18,6 +18,9 @@ async function expectLabResults(page: Page) {
   await expect(page.getByText("Synthetic sandbox patient")).toBeVisible();
   await expect(page.locator("table tbody tr").first()).toBeVisible();
   expect(await page.locator("table tbody tr").count()).toBeGreaterThan(0);
+  // Results are linked to their lab panel (a DiagnosticReport), and show a value with units.
+  await expect(page.locator("table .panel").first()).toBeVisible();
+  await expect(page.locator("table tbody tr").first().locator("td").nth(3)).not.toHaveText("");
 }
 
 test("ehr launch shows lab results", async ({ page }) => {

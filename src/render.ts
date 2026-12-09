@@ -24,6 +24,7 @@ const BADGES: Record<LabRow["state"], string | null> = {
   corrected: "Corrected",
   preliminary: "Preliminary",
   withdrawn: "Withdrawn",
+  unknown: "Status unknown",
 };
 
 /** Keeps the lab's own local date and time; no time-zone conversion. */

@@ -7,10 +7,17 @@ export type LabClient = {
   request(url: string): Promise<unknown>;
 };
 
-function granted(scopes: string, resource: string): boolean {
-  return scopes
-    .split(/\s+/)
-    .some((s) => new RegExp(`^(patient|user)/(${resource}|\\*)\\.(read|rs|r|s|\\*)$`).test(s));
+/**
+ * True when a granted scope lets the app search `resource`: SMART v1 `.read` or `.*`, or any SMART v2
+ * permission set that includes search (`s`), with or without a granular `?category=...` filter.
+ */
+export function canSearch(scopes: string, resource: string): boolean {
+  return scopes.split(/\s+/).some((scope) => {
+    const m = /^(patient|user)\/([A-Za-z]+|\*)\.([a-z*]+)(\?.*)?$/.exec(scope);
+    if (!m || (m[2] !== resource && m[2] !== "*")) return false;
+    const perms = m[3] as string;
+    return perms === "read" || perms === "*" || (/^c?r?u?d?s?$/.test(perms) && perms.includes("s"));
+  });
 }
 
 /** Reads the patient's lab results, asking only for what the granted scopes allow. */
@@ -18,19 +25,32 @@ export async function loadResults(client: LabClient, scopes: string): Promise<{ 
   const notices: string[] = [];
   const id = client.patient.id;
   if (!id) return { rows: [], notices: ["No patient was selected during launch."] };
-  if (!granted(scopes, "Observation")) {
+  if (!canSearch(scopes, "Observation")) {
     return { rows: [], notices: ["Lab results not permitted by the granted scopes."] };
   }
   const request = (url: string) => client.request(url) as Promise<fhir4.Bundle>;
-  const q = `patient=${encodeURIComponent(id)}&category=laboratory&_count=100`;
-  const observations = await fetchAll<fhir4.Observation>(request, `Observation?${q}`);
+  const patient = `patient=${encodeURIComponent(id)}`;
+  // Observation and DiagnosticReport use different category systems: "laboratory" vs v2 table 0074 "LAB".
+  const obs = await fetchAll<fhir4.Observation>(
+    request,
+    `Observation?${patient}&category=laboratory&_sort=-date&_count=100`,
+    "Observation",
+  );
+  notices.push(...obs.issues);
+  if (obs.truncated) notices.push("Showing the most recent results only: more exist than this demo loads.");
   let reports: fhir4.DiagnosticReport[] = [];
-  if (granted(scopes, "DiagnosticReport")) {
-    reports = await fetchAll<fhir4.DiagnosticReport>(request, `DiagnosticReport?${q}`);
+  if (canSearch(scopes, "DiagnosticReport")) {
+    const dr = await fetchAll<fhir4.DiagnosticReport>(
+      request,
+      `DiagnosticReport?${patient}&category=LAB&_count=100`,
+      "DiagnosticReport",
+    );
+    reports = dr.resources;
+    notices.push(...dr.issues);
   } else {
     notices.push("Lab reports not permitted by the granted scopes.");
   }
-  return { rows: toRows(observations, reports), notices };
+  return { rows: toRows(obs.resources, reports), notices };
 }
 
 /**

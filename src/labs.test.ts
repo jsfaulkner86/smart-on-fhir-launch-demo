@@ -70,3 +70,22 @@ describe("flags, test names and panels", () => {
     expect(rows.map((r) => r.id)).toEqual(["crp", "cult", "k", "na", "abo"]);
   });
 });
+
+describe("review fixes: clinical display safety", () => {
+  it("never shows an unknown or missing status as current (I5a)", () => {
+    expect(one({ status: "unknown" }).state).toBe("unknown");
+    expect(toRows([{ resourceType: "Observation", code: { text: "T" } } as fhir4.Observation])[0]?.state).toBe("unknown");
+  });
+  it("shows ratio and range values as sent (I5b)", () => {
+    expect(one({ valueRatio: { numerator: { value: 1 }, denominator: { value: 64 } } }).value).toBe("1:64");
+    expect(one({ valueRange: { low: { value: 2, unit: "mg/L" }, high: { value: 5, unit: "mg/L" } } }).value).toBe("2–5 mg/L");
+  });
+  it("never says 'not provided' when the lab sent a value in another format (I5b)", () => {
+    expect(one({ valueDateTime: "2026-11-02" }).value).toBe("2026-11-02");
+    expect(one({ valuePeriod: { start: "2026-11-01" } }).value).toBe("value in a format this demo does not display");
+  });
+  it("shows an interpretation sent only as text, or with a display but no code (I5c)", () => {
+    expect(one({ interpretation: [{ text: "Abnormal" }] }).flag).toBe("Abnormal");
+    expect(one({ interpretation: [{ coding: [{ display: "High" }] }] }).flag).toBe("High");
+  });
+});

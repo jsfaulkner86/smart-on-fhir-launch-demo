@@ -23,9 +23,9 @@ It's a working companion to my [EHR integration reference architecture](https://
 | **Server allow-list.** The app signs in only to a configured FHIR server. An unknown `iss` is refused before any sign-in. | [`src/profiles.ts`](src/profiles.ts) |
 | **PKCE required** (S256), for both EHR and standalone launch. | [`src/launch.ts`](src/launch.ts) |
 | **Minimum scopes**: patient-level read of Patient, Observation and DiagnosticReport. No `offline_access`. SMART v1 `.read` scopes for older servers. | [`src/scopes.ts`](src/scopes.ts) |
-| **Safe display**: values, units and ranges shown as sent; no unit conversion or derived flags; Corrected, Preliminary and Withdrawn marked. | [`src/labs.ts`](src/labs.ts) |
-| **Reads every page** of a search, not just the first. | [`src/fetchAll.ts`](src/fetchAll.ts) |
-| **Handles narrowed consent**: if the server grants fewer scopes than requested, the app says what it can't show instead of failing. | [`src/app.ts`](src/app.ts) |
+| **Safe display**: values, units and ranges shown as sent; no unit conversion or derived flags; Corrected, Preliminary and Withdrawn marked, and a result with an unknown status is labeled, never shown as final. | [`src/labs.ts`](src/labs.ts) |
+| **Follows search paging**, newest results first, up to 20 pages; if more exist, the page says so. Server warnings are shown, not dropped. | [`src/fetchAll.ts`](src/fetchAll.ts) |
+| **Handles narrowed consent**: reads the scopes actually granted (including SMART v2 granular scopes) and says what it can't show instead of failing. | [`src/app.ts`](src/app.ts) |
 
 ```mermaid
 sequenceDiagram
@@ -69,7 +69,7 @@ A sandbox is marked tested only after a real, recorded run.
 
 | Sandbox | Status | What was checked |
 |---|---|---|
-| SMART Health IT public sandbox | ✅ tested 2026-12-09 | EHR and standalone launch, lab results table. Runs automatically in CI on every change. |
+| SMART Health IT public sandbox | ✅ tested 2026-12-09 | EHR and standalone launch; the results table renders with rows linked to their lab panel. Runs automatically in CI on every change. |
 | Epic sandbox | *untested* | Needs an app registration in Epic's developer portal. |
 | athenahealth sandbox | *untested* | Needs an app registration in athenahealth's developer portal. |
 | eClinicalWorks sandbox | *untested* | Needs an app registration in eClinicalWorks' developer portal. |
@@ -80,7 +80,9 @@ To try a vendor sandbox, register your own app in that vendor's portal, copy `.e
 
 This is a **public browser client**: it has no backend, so it can't keep a secret, and the SMART client library keeps the session (including the access token) in the browser tab's `sessionStorage`. That's acceptable for a sandbox demo and is why it never asks for `offline_access`.
 
-In production, the reference architecture recommends a **confidential client behind a backend-for-frontend**: tokens stay on the server, and the browser holds only a session cookie. See [ADR-0003](https://github.com/jsfaulkner86/ehr-integration-reference-architecture/blob/HEAD/decisions/0003-public-vs-confidential-client-pkce.md) and [ADR-0006](https://github.com/jsfaulkner86/ehr-integration-reference-architecture/blob/HEAD/decisions/0006-token-and-session-storage.md). Scope choices follow [ADR-0004](https://github.com/jsfaulkner86/ehr-integration-reference-architecture/blob/HEAD/decisions/0004-minimum-necessary-scopes.md), and the launch checks follow [the EHR launch view](https://github.com/jsfaulkner86/ehr-integration-reference-architecture/blob/HEAD/architecture/smart-ehr-launch.md).
+In production, the reference architecture recommends a **confidential client behind a backend-for-frontend**: tokens stay on the server, and the browser holds only a session cookie. See [ADR-0003](https://github.com/jsfaulkner86/ehr-integration-reference-architecture/blob/HEAD/decisions/0003-public-vs-confidential-client-pkce.md) and [ADR-0006](https://github.com/jsfaulkner86/ehr-integration-reference-architecture/blob/HEAD/decisions/0006-token-and-session-storage.md). The demo requests patient-level read scopes. [ADR-0004](https://github.com/jsfaulkner86/ehr-integration-reference-architecture/blob/HEAD/decisions/0004-minimum-necessary-scopes.md) goes further in production, narrowing them by category where the server supports it. The launch checks follow [the EHR launch view](https://github.com/jsfaulkner86/ehr-integration-reference-architecture/blob/HEAD/architecture/smart-ehr-launch.md).
+
+Display limits to know about: numbers are shown as the browser reads them, so a lab value sent as `0.10` appears as `0.1`; times are shown in the lab's own local time without the offset.
 
 Other things a production deployment adds: a strict Content Security Policy, server-side audit logging of every FHIR read, and per-vendor handling recorded in the [EHR comparison matrix](https://github.com/jsfaulkner86/ehr-integration-reference-architecture/blob/HEAD/playbook/ehr-comparison-matrix.md).
 

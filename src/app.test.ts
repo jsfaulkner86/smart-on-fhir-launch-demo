@@ -41,11 +41,36 @@ describe("loadResults (Review Focus 3)", () => {
     expect(c.urls).toEqual([]);
   });
 
-  it("asks only for this patient's laboratory results", async () => {
+  it("asks only for this patient's laboratory results, newest first", async () => {
     const c = stubClient();
     await loadResults(c, "patient/Observation.read");
-    expect(c.urls[0]).toBe("Observation?patient=p1&category=laboratory&_count=100");
+    expect(c.urls[0]).toBe("Observation?patient=p1&category=laboratory&_sort=-date&_count=100");
   });
+
+  it("searches lab reports with the LAB category that servers use (I1)", async () => {
+    const c = stubClient();
+    await loadResults(c, "patient/Observation.rs patient/DiagnosticReport.rs");
+    expect(c.urls[1]).toBe("DiagnosticReport?patient=p1&category=LAB&_count=100");
+  });
+
+  it.each([
+    "patient/Observation.rs?category=http://terminology.hl7.org/CodeSystem/observation-category|laboratory",
+    "patient/Observation.cruds",
+    "patient/*.rs",
+    "user/Observation.read",
+    "patient/*.*",
+  ])("accepts the valid grant %s (I4)", async (scope) => {
+    const out = await loadResults(stubClient(), scope);
+    expect(out.rows).toHaveLength(1);
+  });
+
+  it.each(["patient/Observation.c", "patient/Observation.r", "patient/Patient.rs", "system/Observation.rs"])(
+    "does not search with the grant %s (I4)",
+    async (scope) => {
+      const out = await loadResults(stubClient(), scope);
+      expect(out.rows).toEqual([]);
+    },
+  );
 });
 
 describe("pageMode", () => {

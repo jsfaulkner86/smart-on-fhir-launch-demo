@@ -16,3 +16,4 @@ th { background: #f6f8fa; }
 .badge.preliminary { background: #ddf4ff; color: #0a3069; }
 .badge.withdrawn { background: #ffebe9; color: #82071e; }
 tr.withdrawn td:not(:last-child) { text-decoration: line-through; color: #6e7781; }
+.badge.unknown { background: #eaeef2; color: #24292f; }

@@ -12,7 +12,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Server allow-list: the app signs in only to a configured FHIR server; unknown servers are refused before any sign-in.
 - Minimum scopes: patient-level read of Patient, Observation and DiagnosticReport; no offline access; SMART v1 `.read` scopes for older servers.
 - Lab results table that shows values, units and reference ranges as sent, marks corrected, preliminary and withdrawn results, and says "not provided" for missing data.
-- Reads every page of a search, and explains when the server grants fewer scopes than requested.
+- Follows search paging (newest first, up to 20 pages, with a notice if more exist), shows server warnings, and explains when the server grants fewer scopes than requested.
 - Unit tests, and browser tests that run both launch types against the public SMART Health IT sandbox in CI.
 - Optional vendor sandbox profiles (Epic, athenahealth, eClinicalWorks) configured from `.env.local`.
 - Live demo build for GitHub Pages, contributor guide, security policy, code of conduct, issue forms, Dependabot.

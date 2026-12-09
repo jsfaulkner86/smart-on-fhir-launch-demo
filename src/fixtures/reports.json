@@ -1,0 +1,5 @@
+[
+  { "resourceType": "DiagnosticReport", "id": "bmp", "status": "final",
+    "code": { "text": "Basic metabolic panel" },
+    "result": [{ "reference": "Observation/k" }, { "reference": "Observation/na" }] }
+]

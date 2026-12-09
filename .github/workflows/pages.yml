@@ -23,7 +23,7 @@ jobs:
       - run: npm test
       - run: npx tsc --noEmit
       - run: npx vite build --base=/smart-on-fhir-launch-demo/
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
   deploy:

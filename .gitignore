@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env.local
+.scrub-terms
+.superpowers/
+test-results/
+playwright-report/
+__pycache__/
+.venv/

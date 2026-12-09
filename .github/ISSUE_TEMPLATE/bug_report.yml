@@ -1,0 +1,39 @@
+name: Bug report
+description: The launch failed, a result displayed wrongly, or the app crashed.
+labels: [bug]
+body:
+  - type: dropdown
+    id: server
+    attributes:
+      label: Which sandbox
+      options:
+        - SMART Health IT public sandbox
+        - Epic sandbox
+        - athenahealth sandbox
+        - eClinicalWorks sandbox
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What you did, what you expected, and what happened
+      description: Include the launch type (EHR or standalone) and the sandbox test patient ID if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: resource
+    attributes:
+      label: FHIR resource that displays wrongly (optional)
+      description: Paste the sandbox resource JSON. Sandbox data only.
+      render: json
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
+  - type: checkboxes
+    id: no-phi
+    attributes:
+      label: Data check
+      options:
+        - label: This issue contains no real patient data, access tokens, client secrets or production endpoints.
+          required: true

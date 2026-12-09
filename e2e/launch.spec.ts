@@ -22,18 +22,18 @@ async function expectLabResults(page: Page) {
 
 test("ehr launch shows lab results", async ({ page }) => {
   const iss = encodeURIComponent(`${SANDBOX}/fhir`);
-  await page.goto(`/launch.html?iss=${iss}&launch=${sim(settings(0, 0))}`);
+  await page.goto(`launch.html?iss=${iss}&launch=${sim(settings(0, 0))}`);
   await expectLabResults(page);
 });
 
 test("standalone launch shows lab results", async ({ page }) => {
   const iss = encodeURIComponent(`${SANDBOX}/sim/${sim(settings(3, 1))}/fhir`);
-  await page.goto(`/launch.html?iss=${iss}`);
+  await page.goto(`launch.html?iss=${iss}`);
   await expectLabResults(page);
 });
 
 test("an unknown server is refused before any sign-in", async ({ page }) => {
-  await page.goto("/launch.html?iss=https%3A%2F%2Fevil.example%2Ffhir&launch=x");
+  await page.goto("launch.html?iss=https%3A%2F%2Fevil.example%2Ffhir&launch=x");
   await expect(page.getByRole("alert")).toContainText("not configured to connect to evil.example");
   expect(page.url()).toContain("/launch.html");
 });

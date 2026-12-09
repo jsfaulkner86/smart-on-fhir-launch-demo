@@ -1,0 +1,29 @@
+name: Sandbox report
+description: Report how this app behaves against a vendor's public sandbox (for the README status table).
+labels: [sandbox]
+body:
+  - type: dropdown
+    id: vendor
+    attributes:
+      label: Vendor sandbox
+      options:
+        - Epic
+        - athenahealth
+        - eClinicalWorks
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What worked and what differed
+      description: Launch type, scopes granted, whether labs and reports loaded, and any quirk. Link the vendor documentation you relied on.
+    validations:
+      required: true
+  - type: checkboxes
+    id: no-secrets
+    attributes:
+      label: Data check
+      options:
+        - label: No client secrets, tokens, real patient data or production endpoints are included.
+          required: true

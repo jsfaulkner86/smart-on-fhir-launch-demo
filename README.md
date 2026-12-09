@@ -1,0 +1,100 @@
+# SMART on FHIR launch demo
+
+[![CI](https://github.com/jsfaulkner86/smart-on-fhir-launch-demo/actions/workflows/ci.yml/badge.svg)](https://github.com/jsfaulkner86/smart-on-fhir-launch-demo/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![FHIR R4](https://img.shields.io/badge/FHIR-R4%204.0.1-orange.svg)](https://hl7.org/fhir/R4/)
+[![SMART App Launch 2.0](https://img.shields.io/badge/SMART%20App%20Launch-2.0-green.svg)](https://hl7.org/fhir/smart-app-launch/)
+
+A small web app that signs in to a FHIR server with **SMART App Launch** and shows a patient's **lab results safely**: corrections are marked, withdrawn results are flagged, and missing data says "not provided" instead of leaving a blank.
+
+**▶ [Launch the live demo (EHR launch)](https://launch.smarthealthit.org/?launch_url=https%3A%2F%2Fjsfaulkner86.github.io%2Fsmart-on-fhir-launch-demo%2Flaunch.html)**: pick any test patient in the SMART launcher, then press **Launch**.
+Or [open the demo directly](https://jsfaulkner86.github.io/smart-on-fhir-launch-demo/) and choose **Standalone launch**.
+
+It runs against the public [SMART Health IT sandbox](https://launch.smarthealthit.org/), so there's nothing to register or install. **Sandbox data only:** every patient is synthetic.
+
+It's a working companion to my [EHR integration reference architecture](https://github.com/jsfaulkner86/ehr-integration-reference-architecture).
+
+![Lab results for a synthetic sandbox patient](docs/screenshot.png)
+
+## What it demonstrates
+
+| Practice | Where |
+|---|---|
+| **Server allow-list.** The app signs in only to a configured FHIR server. An unknown `iss` is refused before any sign-in. | [`src/profiles.ts`](src/profiles.ts) |
+| **PKCE required** (S256), for both EHR and standalone launch. | [`src/launch.ts`](src/launch.ts) |
+| **Minimum scopes**: patient-level read of Patient, Observation and DiagnosticReport. No `offline_access`. SMART v1 `.read` scopes for older servers. | [`src/scopes.ts`](src/scopes.ts) |
+| **Safe display**: values, units and ranges shown as sent; no unit conversion or derived flags; Corrected, Preliminary and Withdrawn marked. | [`src/labs.ts`](src/labs.ts) |
+| **Reads every page** of a search, not just the first. | [`src/fetchAll.ts`](src/fetchAll.ts) |
+| **Handles narrowed consent**: if the server grants fewer scopes than requested, the app says what it can't show instead of failing. | [`src/app.ts`](src/app.ts) |
+
+```mermaid
+sequenceDiagram
+    participant EHR as EHR or SMART launcher
+    participant L as launch.html
+    participant A as Authorization server
+    participant R as index.html
+    participant F as FHIR server
+    EHR->>L: Open with iss (+ launch for an EHR launch)
+    L->>L: Check iss against the allow-list
+    alt Unknown server
+        L-->>EHR: Refuse. No sign-in starts.
+    else Allowed
+        L->>A: Authorize with minimum scopes + PKCE (S256)
+        A->>R: Redirect with code
+        R->>A: Exchange code + PKCE verifier for a token
+        R->>F: Read Patient, Observations, DiagnosticReports (all pages)
+        R->>R: Build display rows: as sent, corrections marked
+    end
+```
+
+## Quick start
+
+You need Node.js 22 or later.
+
+```bash
+npm install
+npm run dev
+```
+
+Then open the [SMART launcher pre-filled with the local app](https://launch.smarthealthit.org/?launch_url=http%3A%2F%2Flocalhost%3A5173%2Flaunch.html), pick a patient and press **Launch**. Or open <http://localhost:5173> and choose **Standalone launch**.
+
+```bash
+npm test      # unit tests
+npm run e2e   # browser tests: both launch types against the public sandbox
+```
+
+## Sandbox status
+
+A sandbox is marked tested only after a real, recorded run.
+
+| Sandbox | Status | What was checked |
+|---|---|---|
+| SMART Health IT public sandbox | ✅ tested 2026-12-09 | EHR and standalone launch, lab results table. Runs automatically in CI on every change. |
+| Epic sandbox | *untested* | Needs an app registration in Epic's developer portal. |
+| athenahealth sandbox | *untested* | Needs an app registration in athenahealth's developer portal. |
+| eClinicalWorks sandbox | *untested* | Needs an app registration in eClinicalWorks' developer portal. |
+
+To try a vendor sandbox, register your own app in that vendor's portal, copy `.env.example` to `.env.local`, and fill in the server address and client ID. The vendor profile then appears on the allow-list. Never commit `.env.local`.
+
+## Demo vs production
+
+This is a **public browser client**: it has no backend, so it can't keep a secret, and the SMART client library keeps the session (including the access token) in the browser tab's `sessionStorage`. That's acceptable for a sandbox demo and is why it never asks for `offline_access`.
+
+In production, the reference architecture recommends a **confidential client behind a backend-for-frontend**: tokens stay on the server, and the browser holds only a session cookie. See [ADR-0003](https://github.com/jsfaulkner86/ehr-integration-reference-architecture/blob/HEAD/decisions/0003-public-vs-confidential-client-pkce.md) and [ADR-0006](https://github.com/jsfaulkner86/ehr-integration-reference-architecture/blob/HEAD/decisions/0006-token-and-session-storage.md). Scope choices follow [ADR-0004](https://github.com/jsfaulkner86/ehr-integration-reference-architecture/blob/HEAD/decisions/0004-minimum-necessary-scopes.md), and the launch checks follow [the EHR launch view](https://github.com/jsfaulkner86/ehr-integration-reference-architecture/blob/HEAD/architecture/smart-ehr-launch.md).
+
+Other things a production deployment adds: a strict Content Security Policy, server-side audit logging of every FHIR read, and per-vendor handling recorded in the [EHR comparison matrix](https://github.com/jsfaulkner86/ehr-integration-reference-architecture/blob/HEAD/playbook/ehr-comparison-matrix.md).
+
+## Roadmap
+
+- Record runs against the Epic, athenahealth and eClinicalWorks sandboxes in the status table.
+- Group results under their DiagnosticReport panel, with a collapsible view.
+- Show result history for a test over time.
+- A backend-for-frontend variant that keeps tokens on the server.
+
+## Contributing and security
+
+Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Please report security problems privately as described in [SECURITY.md](SECURITY.md), and never include real patient data anywhere in this repository. Changes are listed in the [CHANGELOG](CHANGELOG.md).
+
+## License
+
+[MIT](LICENSE). By John Faulkner, EHR Integration Solution Architect · [LinkedIn](https://www.linkedin.com/in/johnathonfaulkner)

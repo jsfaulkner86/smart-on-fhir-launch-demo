@@ -4,6 +4,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Added
+
+- Pre-launch discovery check: before redirecting to sign-in, the launch page fetches `.well-known/smart-configuration` and refuses with a clear message if the server lacks the authorize or token endpoint, PKCE `S256`, the `client-public` capability, or the capability for the launch type. Requested scopes missing from `scopes_supported` are logged as console warnings.
+
 ## [0.1.0] - 2026-12-09
 
 ### Added

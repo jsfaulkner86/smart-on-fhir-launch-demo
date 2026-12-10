@@ -22,6 +22,7 @@ It's a working companion to my [EHR integration reference architecture](https://
 |---|---|
 | **Server allow-list.** The app signs in only to a configured FHIR server. An unknown `iss` is refused before any sign-in. | [`src/profiles.ts`](src/profiles.ts) |
 | **PKCE required** (S256), for both EHR and standalone launch. | [`src/launch.ts`](src/launch.ts) |
+| **Discovery check before sign-in.** The app reads the server's `.well-known/smart-configuration` first and stops with a plain message if it lacks the authorize or token endpoint, PKCE `S256`, `client-public`, or the launch type (`launch-ehr` / `launch-standalone`). Scopes missing from `scopes_supported` are logged as warnings, not blockers, because that list is optional and often partial. | [`src/discovery.ts`](src/discovery.ts) |
 | **Minimum scopes**: patient-level read of Patient, Observation and DiagnosticReport. No `offline_access`. SMART v1 `.read` scopes for older servers. | [`src/scopes.ts`](src/scopes.ts) |
 | **Safe display**: values, units and ranges shown as sent; no unit conversion or derived flags; Corrected, Preliminary and Withdrawn marked, and a result with an unknown status is labeled, never shown as final. | [`src/labs.ts`](src/labs.ts) |
 | **Follows search paging**, newest results first, up to 20 pages; if more exist, the page says so. Server warnings are shown, not dropped. | [`src/fetchAll.ts`](src/fetchAll.ts) |

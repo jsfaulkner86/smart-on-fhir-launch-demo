@@ -1,5 +1,6 @@
 import FHIR from "fhirclient/browser";
 import "./style.css";
+import { preflight } from "./discovery";
 import { launcherUrl, planLaunch } from "./launch";
 import { loadProfiles } from "./profiles";
 import { renderNotice } from "./render";
@@ -9,8 +10,26 @@ const plan = planLaunch(location.search, loadProfiles(import.meta.env));
 const here = location.href.split(/[?#]/)[0] as string;
 
 if (plan.kind === "authorize") {
-  app.replaceChildren(renderNotice("info", "Connecting to the FHIR server…"));
-  FHIR.oauth2.authorize(plan.options).catch((e: unknown) => {
+  const { options } = plan;
+  app.replaceChildren(renderNotice("info", "Checking the FHIR server's SMART configuration…"));
+  preflight(options.iss as string, {
+    launch: options.launch ? "ehr" : "standalone",
+    scope: options.scope as string,
+  }).then((check) => {
+    for (const w of check.warnings) console.warn(`SMART discovery: ${w}`);
+    if (!check.ok) {
+      const host = new URL(options.iss as string).host;
+      app.replaceChildren(
+        renderNotice(
+          "error",
+          `${host} is not set up for this app's sign-in. ${check.problems.join(" ")} The launch was stopped before any sign-in.`,
+        ),
+      );
+      return;
+    }
+    app.replaceChildren(renderNotice("info", "Connecting to the FHIR server…"));
+    return FHIR.oauth2.authorize(options);
+  }).catch((e: unknown) => {
     app.replaceChildren(renderNotice("error", `Could not start sign-in: ${String(e)}`));
   });
 } else if (plan.kind === "refuse") {

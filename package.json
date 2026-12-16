@@ -18,7 +18,7 @@
     "fhirclient": "^3.0.2"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "^1.66.0",
     "@types/fhir": "^0.0.44",
     "happy-dom": "^21.0.4",
     "typescript": "^7.0.2",

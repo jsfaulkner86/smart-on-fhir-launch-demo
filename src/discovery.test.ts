@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkDiscovery, preflight } from "./discovery";
+import { checkDiscovery, preflight, readDiscovery, saveDiscovery, type DiscoverySummary } from "./discovery";
 
 const ISS = "https://launch.smarthealthit.org/v/r4/fhir";
 const SCOPE = "launch openid fhirUser patient/Patient.r patient/Observation.rs patient/DiagnosticReport.rs";
@@ -162,4 +162,59 @@ describe("preflight", () => {
     expect(r.ok).toBe(false);
     expect(r.problems.join(" ")).toMatch(/S256/);
   });
+});
+
+describe("discovery summary", () => {
+  it("records what the server published when the check passes", async () => {
+    const config = { ...goodConfig(), issuer: ISS, jwks_uri: "https://auth.example/keys", scopes_supported: ["openid"] };
+    const r = await preflight(ISS, ehr, fakeFetch(() => Response.json(config)).fn);
+    expect(r.summary).toEqual({
+      serverUrl: ISS,
+      launch: "ehr",
+      authorizationEndpoint: "https://auth.example/authorize",
+      tokenEndpoint: "https://auth.example/token",
+      issuer: ISS,
+      jwksUri: "https://auth.example/keys",
+      s256: true,
+      capabilities: ["launch-ehr", "launch-standalone", "client-public", "context-ehr-patient"],
+      warnings: r.warnings,
+    });
+    expect(r.warnings).toHaveLength(1);
+  });
+
+  it("leaves out an issuer or key address that is not text", async () => {
+    const r = await preflight(ISS, ehr, fakeFetch(() => Response.json({ ...goodConfig(), issuer: 7 })).fn);
+    expect(r.summary?.issuer).toBeUndefined();
+    expect(r.summary?.jwksUri).toBeUndefined();
+  });
+
+  it("records nothing when the check fails", async () => {
+    const r = await preflight(ISS, ehr, fakeFetch(() => Response.json({})).fn);
+    expect(r.summary).toBeUndefined();
+  });
+
+  const SUMMARY: DiscoverySummary = { serverUrl: ISS, launch: "ehr", s256: true, capabilities: [], warnings: [] };
+  const memory = (initial: Record<string, string> = {}) => {
+    const data = { ...initial };
+    return { getItem: (k: string) => data[k] ?? null, setItem: (k: string, v: string) => void (data[k] = v) };
+  };
+
+  it("reads back what was saved for the same server", () => {
+    const store = memory();
+    saveDiscovery(store, SUMMARY);
+    expect(readDiscovery(store, ISS)).toEqual(SUMMARY);
+  });
+
+  it("never returns another server's summary", () => {
+    const store = memory();
+    saveDiscovery(store, SUMMARY);
+    expect(readDiscovery(store, "https://other.example/fhir")).toBeNull();
+  });
+
+  it.each([{}, { "hood.discovery": "not json" }, { "hood.discovery": "null" }, { "hood.discovery": `{"serverUrl":"${ISS}"}` }])(
+    "returns null for missing or malformed storage %j",
+    (initial) => {
+      expect(readDiscovery(memory(initial as Record<string, string>), ISS)).toBeNull();
+    },
+  );
 });

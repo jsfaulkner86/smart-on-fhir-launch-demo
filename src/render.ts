@@ -1,6 +1,6 @@
 import { NOT_PROVIDED, type LabRow } from "./labs";
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, cls?: string): HTMLElementTagNameMap[K] {
+export function el<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, cls?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
   if (text !== undefined) e.textContent = text; // always text, never markup
   if (cls) e.className = cls;

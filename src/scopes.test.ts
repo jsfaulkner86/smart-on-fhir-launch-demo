@@ -29,4 +29,9 @@ describe("scopesFor", () => {
       expect(scopesFor(p, l)).not.toMatch(/offline_access|\*/);
     }
   });
+
+  it("asks for the patient only in the reduced-permissions demo", () => {
+    const [sandbox] = loadProfiles({});
+    expect(scopesFor(sandbox!, "standalone", true)).toBe("launch/patient openid fhirUser patient/Patient.r");
+  });
 });

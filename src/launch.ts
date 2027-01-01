@@ -28,7 +28,7 @@ export function planLaunch(search: string, profiles: Profile[]): LaunchPlan {
     options: {
       iss, // the exact address the EHR or launcher sent, already checked against the allow-list
       clientId: profile.clientId,
-      scope: scopesFor(profile, launch ? "ehr" : "standalone"),
+      scope: scopesFor(profile, launch ? "ehr" : "standalone", params.get("demo") === "patient-only"),
       redirectUri: "./index.html",
       pkceMode: "required",
       ...(launch ? { launch } : {}),

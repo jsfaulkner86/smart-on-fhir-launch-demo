@@ -9,6 +9,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Pre-launch discovery check: before redirecting to sign-in, the launch page fetches `.well-known/smart-configuration` and refuses with a clear message if the server lacks the authorize or token endpoint, PKCE `S256`, the `client-public` capability, or the capability for the launch type. Requested scopes missing from `scopes_supported` are logged as console warnings.
 - **Under the hood** tab: explains the visitor's own launch in six steps (discovery, authorize, token, identity, context, FHIR reads) with the values sent and received. Tokens, codes and other secrets are masked before display.
 - ID token verification: signature, issuer, audience and expiry are checked against the server's published keys before the signed-in user is shown.
+- **See it fail safely**: links that trigger an unknown server, a tampered sign-in return and a patient-only launch.
 
 ### Changed
 

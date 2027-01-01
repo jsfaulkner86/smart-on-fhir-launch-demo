@@ -40,3 +40,21 @@ describe("planLaunch", () => {
     expect(planLaunch("", ps)).toEqual({ kind: "no-iss" });
   });
 });
+
+describe("reduced-permissions demo", () => {
+  const sandbox = encodeURIComponent("https://launch.smarthealthit.org/v/r4/fhir");
+  const scope = (search: string) => {
+    const plan = planLaunch(search, loadProfiles({}));
+    return plan.kind === "authorize" ? plan.options.scope : plan.kind;
+  };
+
+  it("asks for the patient only when the link says so", () => {
+    expect(scope(`?iss=${sandbox}&demo=patient-only`)).toBe("launch/patient openid fhirUser patient/Patient.r");
+  });
+  it("ignores any other demo value", () => {
+    expect(scope(`?iss=${sandbox}&demo=everything`)).toBe(scope(`?iss=${sandbox}`));
+  });
+  it("still refuses an unknown server", () => {
+    expect(scope("?iss=https%3A%2F%2Fevil.example&demo=patient-only")).toBe("refuse");
+  });
+});

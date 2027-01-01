@@ -13,7 +13,7 @@ function reasonFor(e: unknown): string {
   }
   if (e instanceof errors.JWTExpired) return "The token has expired.";
   if (e instanceof errors.JWTClaimValidationFailed && e.reason === "check_failed") {
-    if (e.claim === "iss") return "The issuer is not the server that was asked.";
+    if (e.claim === "iss") return "The issuer is not the one this server published.";
     if (e.claim === "aud") return "The token was issued for a different app.";
   }
   return "The token could not be verified.";

@@ -92,4 +92,38 @@ describe("buildSessionView", () => {
     });
     expect(calls).toEqual([["i", { issuer: "iss", clientId: "my-app", jwksUri: "jwks" }]]);
   });
+
+  it("keeps what the launch received when an expired session clears it mid-read", async () => {
+    const client = stubClient();
+    client.request = async () => {
+      client.state.tokenResponse = {}; // what fhirclient does on a 401
+      throw new Error("401 Unauthorized");
+    };
+    const { root, status } = await view(client);
+    expect(status("Token")).toBe("Passed");
+    expect(status("Context")).toBe("Passed");
+    expect(status("FHIR reads")).toBe("Needs attention");
+    expect(root.querySelector("#panel-hood")?.textContent).toContain("p1");
+  });
+
+  it("never shows a secret, even when a server echoes them in an error", async () => {
+    const client = stubClient();
+    const secrets = ["ACCESS-SECRET-1", "ID-SECRET-1", "REFRESH-SECRET-1", "VERIFIER-SECRET-1", "STATE-SECRET/+1"];
+    const [access_token, id_token, refresh_token, codeVerifier, key] = secrets;
+    Object.assign(client.state, { codeVerifier, key });
+    Object.assign(client.state.tokenResponse ?? {}, { access_token, id_token, refresh_token });
+    client.request = async () => {
+      throw new Error(`500 echo ${secrets.join(" ")} ${encodeURIComponent(key ?? "")}`);
+    };
+    const { root } = await view(client);
+    expect(root.textContent).toContain("500 echo [hidden]");
+    expect(root.innerHTML).not.toMatch(/SECRET/);
+  });
+
+  it("does not blame the server when discovery was not recorded", async () => {
+    const root = document.createElement("div");
+    root.append(...(await buildSessionView(stubClient(), noStorage)));
+    expect(root.textContent).toContain("The server's issuer and keys were not recorded for this session.");
+    expect(root.textContent).not.toContain("did not publish");
+  });
 });

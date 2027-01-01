@@ -104,3 +104,22 @@ test("a sign-in return without state is refused even while a sign-in is pending"
   await expect(page.getByRole("alert")).toContainText("does not match a sign-in started in this tab");
   expect(calls).toEqual([]);
 });
+
+test("a token error that echoes the code does not show it", async ({ page }) => {
+  await page.route("**/auth/token", (route) => route.fulfill({
+    status: 400,
+    contentType: "text/plain",
+    headers: { "access-control-allow-origin": "*" },
+    body: `bad request: ${route.request().postData()}`,
+  }));
+  await page.goto("launch.html");
+  await page.evaluate((tokenUri) => {
+    sessionStorage.setItem("SMART_KEY", '"pending-state"');
+    sessionStorage.setItem("pending-state", JSON.stringify({
+      key: "pending-state", clientId: "x", redirectUri: "x", serverUrl: "x", tokenUri, tokenResponse: {}, codeVerifier: "verifier-secret",
+    }));
+  }, `${SANDBOX}/auth/token`);
+  await page.goto("index.html?code=code-secret&state=pending-state");
+  await expect(page.getByRole("alert")).toContainText("[hidden]");
+  expect(await page.content()).not.toMatch(/code-secret|verifier-secret/);
+});

@@ -46,7 +46,7 @@ describe("verifyIdentity", () => {
   });
 
   it.each([
-    ["another issuer", { iss: "https://evil.example" }, "The issuer is not the server that was asked."],
+    ["another issuer", { iss: "https://evil.example" }, "The issuer is not the one this server published."],
     ["another app", { aud: "other-app" }, "The token was issued for a different app."],
     ["the past", { exp: 1000 }, "The token has expired."],
     ["no expiry", { exp: undefined }, "The token could not be verified."],

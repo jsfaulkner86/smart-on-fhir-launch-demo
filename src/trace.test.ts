@@ -13,6 +13,7 @@ const SESSION: Session = {
   expiresAt: 1_798_773_594,
   tokenResponse: {
     access_token: "abc",
+    expires_in: 3600,
     scope: "launch openid fhirUser patient/Patient.r patient/Observation.rs",
     patient: "p1",
     encounter: "e1",
@@ -105,7 +106,7 @@ describe("buildTrace", () => {
     "openid fhirUser patient/*.*",
   ])("counts %s as granting everything requested", (scope) => {
     const s = step(granting(scope), "token");
-    expect(field(s, "Not granted as requested")).toBe("none");
+    expect(field(s, "Not granted as requested")).toBe("none (launch scopes: see Context)");
     expect(s.status).toBe("ok");
   });
 
@@ -124,6 +125,11 @@ describe("buildTrace", () => {
 
   it("shows the expiry as a UTC time", () => {
     expect(field(step(INPUT, "token"), "Access token expires")).toBe("2027-01-01T03:19:54.000Z");
+  });
+
+  it("does not show an expiry the server never sent", () => {
+    const tokenResponse = { ...SESSION.tokenResponse, expires_in: undefined }; // fhirclient still guesses expiresAt
+    expect(field(step({ ...INPUT, session: { ...SESSION, tokenResponse } }, "token"), "Access token expires")).toBe("not provided");
   });
 
   it("shows no identity claims when the token is not verified", () => {

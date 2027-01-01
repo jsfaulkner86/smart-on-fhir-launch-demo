@@ -28,7 +28,7 @@ export type Session = {
   key?: string;
   codeChallenge?: string;
   expiresAt?: number;
-  tokenResponse?: { access_token?: string; scope?: string; patient?: string; encounter?: string };
+  tokenResponse?: { access_token?: string; expires_in?: number; scope?: string; patient?: string; encounter?: string };
 };
 
 const SMART = "https://hl7.org/fhir/smart-app-launch";
@@ -109,9 +109,10 @@ export function buildTrace({
       status: token.access_token && granted.length > 0 && missing.length === 0 ? "ok" : "attention",
       fields: [
         f("Access token", mask(token.access_token)),
-        f("Access token expires", session.expiresAt ? new Date(session.expiresAt * 1000).toISOString() : undefined),
+        // fhirclient estimates expiresAt when the server sends no expires_in; show only what was sent.
+        f("Access token expires", token.expires_in && session.expiresAt ? new Date(session.expiresAt * 1000).toISOString() : undefined),
         f("Scopes granted", token.scope),
-        f("Not granted as requested", granted.length === 0 ? undefined : missing.join(", ") || "none"),
+        f("Not granted as requested", granted.length === 0 ? undefined : missing.join(", ") || "none (launch scopes: see Context)"),
       ],
       why: "The app trades the one-time code and its PKCE verifier for an access token. A server or user can grant less than was asked, so the app checks what it actually received.",
       spec: `${SMART}/app-launch.html#step-5-access-token`,

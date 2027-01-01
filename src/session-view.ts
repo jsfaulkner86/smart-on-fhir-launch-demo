@@ -1,15 +1,16 @@
 import { loadResults } from "./app";
 import { readDiscovery } from "./discovery";
 import { renderHood, renderTabs } from "./hood";
-import { verifyIdentity } from "./identity";
+import { verifyIdentity, type Identity } from "./identity";
 import { record } from "./recorder";
+import { redact, secretsOf, type SecretHolder } from "./redact";
 import { el, renderLabTable, renderNotice, renderPatientHeader } from "./render";
 import { buildTrace, type Session } from "./trace";
 
 /** The part of a fhirclient Client this page uses, so it can be tested with a stub. */
 export type SessionClient = {
   patient: { id: string | null };
-  state: Session & { tokenResponse?: { id_token?: string } };
+  state: Session & SecretHolder;
   request(url: string): Promise<unknown>;
 };
 
@@ -21,13 +22,21 @@ export async function buildSessionView(
   storage: Pick<Storage, "getItem">,
   verify: typeof verifyIdentity = verifyIdentity,
 ): Promise<HTMLElement[]> {
-  const { state } = client;
-  const token = state.tokenResponse ?? {};
+  // A copy, because fhirclient clears the live session on a 401 and the steps describe what was received.
+  const token = { ...client.state.tokenResponse };
+  const state = { ...client.state, tokenResponse: token };
   const discovery = readDiscovery(storage, state.serverUrl);
-  const { request, log } = record((url) => client.request(url));
+  const secrets = secretsOf(state);
+  const { request, log } = record(async (url) => {
+    try {
+      return await client.request(url);
+    } catch (e) {
+      throw new Error(redact(message(e), secrets));
+    }
+  });
   const id = client.patient.id;
 
-  const [patient, labs, identity] = await Promise.all([
+  const [patient, labs, checked] = await Promise.all([
     settle(id ? (request(`Patient/${encodeURIComponent(id)}`) as Promise<fhir4.Patient>) : Promise.resolve(null)),
     settle(loadResults({ patient: client.patient, request }, token.scope ?? "")),
     verify(token.id_token, {
@@ -36,6 +45,12 @@ export async function buildSessionView(
       jwksUri: discovery?.jwksUri,
     }),
   ]);
+
+  // Without the discovery summary the check can't run, which says nothing about the server.
+  const identity: Identity =
+    !discovery && token.id_token && checked.status === "not-verified"
+      ? { status: "not-verified", reason: "The server's issuer and keys were not recorded for this session." }
+      : checked;
 
   const top: HTMLElement[] = [];
   if (patient.ok && patient.value) top.push(renderPatientHeader(patient.value));

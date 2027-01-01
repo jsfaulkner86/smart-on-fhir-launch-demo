@@ -4,6 +4,7 @@ import { pageMode } from "./app";
 import { checkCallback } from "./callback";
 import { launcherUrl } from "./launch";
 import { loadProfiles } from "./profiles";
+import { pendingSecrets, redact } from "./redact";
 import { renderNotice } from "./render";
 import { buildSessionView } from "./session-view";
 
@@ -54,9 +55,10 @@ if (pageMode(location.search, sessionStorage) === "welcome") {
   if (location.search) history.replaceState(null, "", base);
   welcome();
 } else {
+  const secrets = pendingSecrets(location.search, sessionStorage); // read now: sign-in removes the code from the address
   results().catch((e: unknown) => {
     app.replaceChildren(
-      renderNotice("error", `Could not load results: ${e instanceof Error ? e.message : String(e)}`, {
+      renderNotice("error", `Could not load results: ${redact(e instanceof Error ? e.message : String(e), secrets)}`, {
         href: `${base}?reset=1`,
         text: "Start again",
       }),

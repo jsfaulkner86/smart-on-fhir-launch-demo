@@ -40,3 +40,30 @@ test("an unknown server is refused before any sign-in", async ({ page }) => {
   await expect(page.getByRole("alert")).toContainText("not configured to connect to evil.example");
   expect(page.url()).toContain("/launch.html");
 });
+
+const tokenRequests = (page: Page) => {
+  const calls: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/auth/token")) calls.push(r.url());
+  });
+  return calls;
+};
+
+test("a tampered sign-in return is refused before any token request", async ({ page }) => {
+  const calls = tokenRequests(page);
+  await page.goto("index.html?code=made-up&state=tampered");
+  await expect(page.getByRole("alert")).toContainText("does not match a sign-in started in this tab");
+  expect(calls).toEqual([]);
+});
+
+test("a sign-in return without state is refused even while a sign-in is pending", async ({ page }) => {
+  const calls = tokenRequests(page);
+  await page.goto("launch.html"); // same origin, so the pending sign-in can be stored
+  await page.evaluate((tokenUri) => {
+    sessionStorage.setItem("SMART_KEY", '"pending"');
+    sessionStorage.setItem("pending", JSON.stringify({ key: "pending", clientId: "x", redirectUri: "x", serverUrl: "x", tokenUri, tokenResponse: {} }));
+  }, `${SANDBOX}/auth/token`);
+  await page.goto("index.html?code=made-up");
+  await expect(page.getByRole("alert")).toContainText("does not match a sign-in started in this tab");
+  expect(calls).toEqual([]);
+});

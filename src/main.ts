@@ -1,6 +1,7 @@
 import FHIR from "fhirclient/browser";
 import "./style.css";
 import { loadResults, pageMode } from "./app";
+import { checkCallback } from "./callback";
 import { launcherUrl } from "./launch";
 import { loadProfiles } from "./profiles";
 import { renderLabTable, renderNotice, renderPatientHeader } from "./render";
@@ -34,6 +35,13 @@ function welcome(): void {
 }
 
 async function results(): Promise<void> {
+  const callback = checkCallback(location.search, sessionStorage);
+  if (!callback.ok) {
+    app.replaceChildren(
+      renderNotice("error", `${callback.reason} No token was requested.`, { href: base, text: "Go back" }),
+    );
+    return;
+  }
   app.replaceChildren(renderNotice("info", "Loading lab results…"));
   const client = await FHIR.oauth2.ready();
   const scopes = client.state.tokenResponse?.scope ?? "";

@@ -1,6 +1,6 @@
 import { NOT_PROVIDED, type LabRow } from "./labs";
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, cls?: string): HTMLElementTagNameMap[K] {
+export function el<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, cls?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
   if (text !== undefined) e.textContent = text; // always text, never markup
   if (cls) e.className = cls;
@@ -56,7 +56,9 @@ export function renderLabTable(rows: LabRow[]): HTMLElement {
     tr.append(el("td", when(r.effective)), test, el("td", r.value), el("td", r.units), el("td", r.range), el("td", r.flag), status);
     table.tBodies[0]?.append(tr);
   }
-  section.append(table);
+  const scroll = el("div", undefined, "table-scroll");
+  scroll.append(table);
+  section.append(scroll);
   return section;
 }
 

@@ -15,7 +15,8 @@
     "e2e": "playwright test"
   },
   "dependencies": {
-    "fhirclient": "^3.0.2"
+    "fhirclient": "^3.0.2",
+    "jose": "^6.3.1"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",

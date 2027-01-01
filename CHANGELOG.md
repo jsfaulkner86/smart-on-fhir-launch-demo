@@ -7,6 +7,14 @@ All notable changes to this project are recorded here. The format follows [Keep 
 ### Added
 
 - Pre-launch discovery check: before redirecting to sign-in, the launch page fetches `.well-known/smart-configuration` and refuses with a clear message if the server lacks the authorize or token endpoint, PKCE `S256`, the `client-public` capability, or the capability for the launch type. Requested scopes missing from `scopes_supported` are logged as console warnings.
+- **Under the hood** tab: explains the visitor's own launch in six steps (discovery, authorize, token, identity, context, FHIR reads) with the values sent and received. Tokens, codes and other secrets are masked before display.
+- ID token verification: signature, issuer, audience and expiry are checked against the server's published keys before the signed-in user is shown.
+
+### Changed
+
+- If a FHIR read fails, the page shows the error alongside the launch steps instead of replacing everything. Lab results are not shown without their patient, and "No lab results found" appears only after a search was made.
+- Discovery no longer warns about scopes that a server lists in SMART v1 wording, such as `patient/*.*`.
+- The lab table scrolls inside its own box on narrow screens.
 
 ### Fixed
 

@@ -1,10 +1,12 @@
 import FHIR from "fhirclient/browser";
 import "./style.css";
-import { loadResults, pageMode } from "./app";
+import { pageMode } from "./app";
 import { checkCallback } from "./callback";
 import { launcherUrl } from "./launch";
 import { loadProfiles } from "./profiles";
-import { renderLabTable, renderNotice, renderPatientHeader } from "./render";
+import { pendingSecrets, redact } from "./redact";
+import { renderNotice } from "./render";
+import { buildSessionView } from "./session-view";
 
 const app = document.getElementById("app") as HTMLElement;
 const base = location.href.split(/[?#]/)[0]?.replace(/[^/]*$/, "") ?? "";
@@ -45,13 +47,7 @@ async function results(): Promise<void> {
   }
   app.replaceChildren(renderNotice("info", "Loading lab results…"));
   const client = await FHIR.oauth2.ready();
-  const scopes = client.state.tokenResponse?.scope ?? "";
-  const [patient, { rows, notices }] = await Promise.all([client.patient.read(), loadResults(client, scopes)]);
-  app.replaceChildren(
-    renderPatientHeader(patient as fhir4.Patient),
-    ...notices.map((n) => renderNotice("info", n)),
-    renderLabTable(rows),
-  );
+  app.replaceChildren(...(await buildSessionView(client, sessionStorage)));
 }
 
 if (pageMode(location.search, sessionStorage) === "welcome") {
@@ -59,9 +55,10 @@ if (pageMode(location.search, sessionStorage) === "welcome") {
   if (location.search) history.replaceState(null, "", base);
   welcome();
 } else {
+  const secrets = pendingSecrets(location.search, sessionStorage); // read now: sign-in removes the code from the address
   results().catch((e: unknown) => {
     app.replaceChildren(
-      renderNotice("error", `Could not load results: ${e instanceof Error ? e.message : String(e)}`, {
+      renderNotice("error", `Could not load results: ${redact(e instanceof Error ? e.message : String(e), secrets)}`, {
         href: `${base}?reset=1`,
         text: "Start again",
       }),

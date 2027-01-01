@@ -34,7 +34,9 @@ if (plan.kind === "authorize") {
     app.replaceChildren(renderNotice("error", `Could not start sign-in: ${String(e)}`));
   });
 } else if (plan.kind === "refuse") {
-  app.replaceChildren(renderNotice("error", `${plan.reason} The launch was stopped before any sign-in.`));
+  app.replaceChildren(
+    renderNotice("error", `${plan.reason} The launch was stopped before any sign-in.`, { href: "./", text: "Go back" }),
+  );
 } else {
   app.replaceChildren(
     renderNotice("info", "This page is opened by an EHR or a SMART launcher, not directly.", {

@@ -105,6 +105,39 @@ test("a sign-in return without state is refused even while a sign-in is pending"
   expect(calls).toEqual([]);
 });
 
+test("a patient-only launch explains what it can't show, and never asks for results", async ({ page }) => {
+  const searches: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/Observation") || r.url().includes("/DiagnosticReport")) searches.push(r.url());
+  });
+  const iss = encodeURIComponent(`${SANDBOX}/sim/${sim(settings(3, 1))}/fhir`);
+  await page.goto(`launch.html?iss=${iss}&demo=patient-only`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Tremblay/, { timeout: 30_000 });
+  await expect(page.getByText("Lab results not permitted by the granted scopes.")).toBeVisible();
+  await expect(page.getByText("No lab results found")).toHaveCount(0);
+  expect(searches).toEqual([]);
+});
+
+test("safe failures keep the visitor's session", async ({ page }) => {
+  await page.goto(`launch.html?iss=${encodeURIComponent(`${SANDBOX}/fhir`)}&launch=${sim(settings(0, 0))}`);
+  await expectLabResults(page);
+  for (const [name, message] of [
+    ["Tampered sign-in return", "No token was requested."],
+    ["Unknown server", "not configured to connect to unknown.example"],
+  ] as const) {
+    await page.getByRole("tab", { name: "Under the hood" }).click();
+    await page.getByRole("link", { name }).click();
+    await expect(page.getByRole("alert")).toContainText(message);
+    await page.getByRole("link", { name: "Go back" }).click();
+    await expectLabResults(page);
+  }
+});
+
+test("the welcome page offers the safe failures", async ({ page }) => {
+  await page.goto("index.html");
+  await expect(page.getByRole("heading", { name: "See it fail safely" })).toBeVisible();
+});
+
 test("a token error that echoes the code does not show it", async ({ page }) => {
   await page.route("**/auth/token", (route) => route.fulfill({
     status: 400,

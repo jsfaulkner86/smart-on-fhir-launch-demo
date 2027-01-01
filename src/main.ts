@@ -2,6 +2,7 @@ import FHIR from "fhirclient/browser";
 import "./style.css";
 import { pageMode } from "./app";
 import { checkCallback } from "./callback";
+import { renderFailures } from "./failures";
 import { launcherUrl } from "./launch";
 import { loadProfiles } from "./profiles";
 import { pendingSecrets, redact } from "./redact";
@@ -14,6 +15,8 @@ const launchPage = `${base}launch.html`;
 const sandbox = loadProfiles(import.meta.env)[0];
 /** SMART Health IT launch options for a patient standalone launch (type 3, PKCE on). */
 const STANDALONE_SIM = "WzMsIiIsIiIsIkFVVE8iLDAsMCwwLCIiLCIiLCIiLCIiLCIiLCIiLCIiLDAsMSwiIl0";
+const standaloneIss = (sandbox?.iss ?? "").replace(/\/fhir$/, `/sim/${STANDALONE_SIM}/fhir`);
+const failures = () => renderFailures({ launchPage, resultsPage: `${base}index.html`, standaloneIss });
 
 function welcome(): void {
   const intro = document.createElement("section");
@@ -29,11 +32,10 @@ function welcome(): void {
   ehr.textContent = "EHR launch (via the SMART launcher)";
   const standalone = document.createElement("a");
   standalone.className = "button secondary";
-  const standaloneIss = (sandbox?.iss ?? "").replace(/\/fhir$/, `/sim/${STANDALONE_SIM}/fhir`);
   standalone.href = `${launchPage}?iss=${encodeURIComponent(standaloneIss)}`;
   standalone.textContent = "Standalone launch (pick a test patient)";
   intro.append(h1, p, ehr, " ", standalone);
-  app.replaceChildren(intro);
+  app.replaceChildren(intro, failures());
 }
 
 async function results(): Promise<void> {
@@ -48,6 +50,7 @@ async function results(): Promise<void> {
   app.replaceChildren(renderNotice("info", "Loading lab results…"));
   const client = await FHIR.oauth2.ready();
   app.replaceChildren(...(await buildSessionView(client, sessionStorage)));
+  document.getElementById("panel-hood")?.append(failures());
 }
 
 if (pageMode(location.search, sessionStorage) === "welcome") {

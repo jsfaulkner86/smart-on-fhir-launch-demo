@@ -7,6 +7,13 @@
 
 A small web app that signs in to a FHIR server with **SMART App Launch** and shows a patient's **lab results safely**: corrections are marked, withdrawn results are flagged, and missing data says "not provided" instead of leaving a blank.
 
+After you launch, the page has two tabs:
+
+- **Lab results**: the patient's results, displayed safely.
+- **Under the hood**: your own launch explained in six steps (discovery, authorize, token, identity, context, FHIR reads), with what was sent, what came back and why it matters. Tokens and other secrets are masked.
+
+You can also **see it fail safely**: try an unknown server, a tampered sign-in return or reduced permissions, and watch how the app responds.
+
 **▶ [Launch the live demo (EHR launch)](https://launch.smarthealthit.org/?launch_url=https%3A%2F%2Fjsfaulkner86.github.io%2Fsmart-on-fhir-launch-demo%2Flaunch.html)**: pick any test patient in the SMART launcher, then press **Launch**.
 Or [open the demo directly](https://jsfaulkner86.github.io/smart-on-fhir-launch-demo/) and choose **Standalone launch**.
 
@@ -14,7 +21,7 @@ It runs against the public [SMART Health IT sandbox](https://launch.smarthealthi
 
 It's a working companion to my [EHR integration reference architecture](https://github.com/jsfaulkner86/ehr-integration-reference-architecture).
 
-![Lab results for a synthetic sandbox patient](docs/screenshot.png)
+![The Under the hood tab, explaining a launch for a synthetic sandbox patient](docs/screenshot.png)
 
 ## What it demonstrates
 
@@ -23,6 +30,10 @@ It's a working companion to my [EHR integration reference architecture](https://
 | **Server allow-list.** The app signs in only to a configured FHIR server. An unknown `iss` is refused before any sign-in. | [`src/profiles.ts`](src/profiles.ts) |
 | **PKCE required** (S256), for both EHR and standalone launch. | [`src/launch.ts`](src/launch.ts) |
 | **Discovery check before sign-in.** The app reads the server's `.well-known/smart-configuration` first and stops with a plain message if it lacks the authorize or token endpoint, PKCE `S256`, `client-public`, or the launch type (`launch-ehr` / `launch-standalone`). Scopes missing from `scopes_supported` are logged as warnings, not blockers, because that list is optional and often partial. | [`src/discovery.ts`](src/discovery.ts) |
+| **`state` checked on return.** A sign-in response whose `state` is missing, repeated or different is refused before any token request. | [`src/callback.ts`](src/callback.ts) |
+| **ID token verified**: signature, issuer, audience and expiry are checked against the server's published keys before the app shows who signed in. | [`src/identity.ts`](src/identity.ts) |
+| **Explains itself without leaking secrets**: values are masked when the launch record is built, so the display code never receives a token. | [`src/trace.ts`](src/trace.ts) |
+| **Fails safely, on demand**: links that trigger an unknown server, a tampered return and a launch with reduced permissions. | [`src/failures.ts`](src/failures.ts) |
 | **Minimum scopes**: patient-level read of Patient, Observation and DiagnosticReport. No `offline_access`. SMART v1 `.read` scopes for older servers. | [`src/scopes.ts`](src/scopes.ts) |
 | **Safe display**: values, units and ranges shown as sent; no unit conversion or derived flags; Corrected, Preliminary and Withdrawn marked, and a result with an unknown status is labeled, never shown as final. | [`src/labs.ts`](src/labs.ts) |
 | **Follows search paging**, newest results first, up to 20 pages; if more exist, the page says so. Server warnings are shown, not dropped. | [`src/fetchAll.ts`](src/fetchAll.ts) |
@@ -42,7 +53,10 @@ sequenceDiagram
     else Allowed
         L->>A: Authorize with minimum scopes + PKCE (S256)
         A->>R: Redirect with code
+        R->>R: Check state matches this tab's sign-in
         R->>A: Exchange code + PKCE verifier for a token
+        R->>A: Read the published keys
+        R->>R: Verify the ID token
         R->>F: Read Patient, Observations, DiagnosticReports (all pages)
         R->>R: Build display rows: as sent, corrections marked
     end

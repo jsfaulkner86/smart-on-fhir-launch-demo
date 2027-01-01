@@ -37,6 +37,7 @@ function welcome(): void {
 async function results(): Promise<void> {
   const callback = checkCallback(location.search, sessionStorage);
   if (!callback.ok) {
+    history.replaceState(null, "", base); // don't leave the refused code in the address bar or history
     app.replaceChildren(
       renderNotice("error", `${callback.reason} No token was requested.`, { href: base, text: "Go back" }),
     );

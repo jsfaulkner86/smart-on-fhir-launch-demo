@@ -53,6 +53,7 @@ test("a tampered sign-in return is refused before any token request", async ({ p
   const calls = tokenRequests(page);
   await page.goto("index.html?code=made-up&state=tampered");
   await expect(page.getByRole("alert")).toContainText("does not match a sign-in started in this tab");
+  expect(page.url()).not.toContain("made-up"); // the refused code does not stay in the address bar
   expect(calls).toEqual([]);
 });
 

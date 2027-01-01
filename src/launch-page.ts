@@ -1,6 +1,6 @@
 import FHIR from "fhirclient/browser";
 import "./style.css";
-import { preflight } from "./discovery";
+import { preflight, saveDiscovery } from "./discovery";
 import { launcherUrl, planLaunch } from "./launch";
 import { loadProfiles } from "./profiles";
 import { renderNotice } from "./render";
@@ -27,6 +27,7 @@ if (plan.kind === "authorize") {
       );
       return;
     }
+    if (check.summary) saveDiscovery(sessionStorage, check.summary);
     app.replaceChildren(renderNotice("info", "Connecting to the FHIR server…"));
     return FHIR.oauth2.authorize(options);
   }).catch((e: unknown) => {

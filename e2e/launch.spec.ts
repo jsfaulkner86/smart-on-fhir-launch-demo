@@ -23,22 +23,58 @@ async function expectLabResults(page: Page) {
   await expect(page.locator("table tbody tr").first().locator("td").nth(3)).not.toHaveText("");
 }
 
+/** Opens Under the hood and checks the six steps, this launch's identity, and that no token is on the page. */
+async function expectUnderTheHood(page: Page, fhirUser: string) {
+  const step = (title: string) => page.locator(".step").filter({ has: page.getByRole("heading", { name: title }) });
+  await page.getByRole("tab", { name: "Under the hood" }).click();
+  await expect(page.locator(".step")).toHaveCount(6);
+  await expect(page.locator(".step .badge")).toHaveText(Array(6).fill("Passed"));
+  await expect(step("Identity")).toContainText(fhirUser);
+
+  await page.locator(".request details").first().click(); // include raw JSON in the check below
+  const tokens = await page.evaluate(() => {
+    const session = JSON.parse(sessionStorage.getItem(JSON.parse(sessionStorage.getItem("SMART_KEY") ?? '""')) ?? "{}");
+    return [session.tokenResponse?.access_token, session.tokenResponse?.id_token, session.codeVerifier, session.key];
+  });
+  const html = await page.content();
+  for (const secret of tokens) {
+    expect(secret).toBeTruthy();
+    expect(html).not.toContain(secret);
+  }
+
+  await page.reload();
+  await page.getByRole("tab", { name: "Under the hood" }).click();
+  await expect(page.locator(".step .badge")).toHaveText(Array(6).fill("Passed"));
+}
+
 test("ehr launch shows lab results", async ({ page }) => {
   const iss = encodeURIComponent(`${SANDBOX}/fhir`);
   await page.goto(`launch.html?iss=${iss}&launch=${sim(settings(0, 0))}`);
   await expectLabResults(page);
+  await expectUnderTheHood(page, `Practitioner/${PRACTITIONER}`);
 });
 
 test("standalone launch shows lab results", async ({ page }) => {
   const iss = encodeURIComponent(`${SANDBOX}/sim/${sim(settings(3, 1))}/fhir`);
   await page.goto(`launch.html?iss=${iss}`);
   await expectLabResults(page);
+  await expectUnderTheHood(page, `Patient/${PATIENT}`);
 });
 
 test("an unknown server is refused before any sign-in", async ({ page }) => {
   await page.goto("launch.html?iss=https%3A%2F%2Fevil.example%2Ffhir&launch=x");
   await expect(page.getByRole("alert")).toContainText("not configured to connect to evil.example");
   expect(page.url()).toContain("/launch.html");
+});
+
+test("the signed-in page fits a phone screen", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto(`launch.html?iss=${encodeURIComponent(`${SANDBOX}/fhir`)}&launch=${sim(settings(0, 0))}`);
+  await expectLabResults(page);
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(await overflow()).toBe(0);
+  await page.getByRole("tab", { name: "Under the hood" }).click();
+  expect(await overflow()).toBe(0);
 });
 
 const tokenRequests = (page: Page) => {

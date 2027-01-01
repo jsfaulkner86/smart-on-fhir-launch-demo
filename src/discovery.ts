@@ -37,18 +37,26 @@ function strings(v: unknown): string[] {
 
 const V2_PERMS = /^c?r?u?d?s?$/;
 
+/** SMART v1 permissions in v2 form, so both wordings of the same access compare equal. */
+function toV2(scope: string): string {
+  return scope
+    .replace(/^((?:patient|user|system)\/[^.]+)\.read$/, "$1.rs")
+    .replace(/^((?:patient|user|system)\/[^.]+)\.write$/, "$1.cud")
+    .replace(/^((?:patient|user|system)\/[^.]+)\.\*$/, "$1.cruds");
+}
+
 /**
  * A requested scope is covered by the same scope, or by one for the same context and the same
  * resource or `*` whose permissions include it: SMART v2 `patient/*.rs` covers `patient/Patient.r`.
- * v1 permissions (`read`, `write`, `*`) must match exactly.
+ * v1 wording is compared as its v2 equivalent, so `patient/*.*` covers it too.
  */
 export function covered(scope: string, supported: Set<string>): boolean {
   if (supported.has(scope)) return true;
-  const want = /^(patient|user|system)\/([^.]+)\.(.+)$/.exec(scope);
+  const want = /^(patient|user|system)\/([^.]+)\.(.+)$/.exec(toV2(scope));
   if (want === null) return false;
   const [, context, resource, perms] = want as unknown as [string, string, string, string];
   for (const s of supported) {
-    const have = /^(patient|user|system)\/([^.]+)\.(.+)$/.exec(s);
+    const have = /^(patient|user|system)\/([^.]+)\.(.+)$/.exec(toV2(s));
     if (have === null || have[1] !== context || (have[2] !== resource && have[2] !== "*")) continue;
     const havePerms = have[3] as string;
     if (havePerms === perms) return true;

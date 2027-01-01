@@ -1,10 +1,11 @@
 import FHIR from "fhirclient/browser";
 import "./style.css";
-import { loadResults, pageMode } from "./app";
+import { pageMode } from "./app";
 import { checkCallback } from "./callback";
 import { launcherUrl } from "./launch";
 import { loadProfiles } from "./profiles";
-import { renderLabTable, renderNotice, renderPatientHeader } from "./render";
+import { renderNotice } from "./render";
+import { buildSessionView } from "./session-view";
 
 const app = document.getElementById("app") as HTMLElement;
 const base = location.href.split(/[?#]/)[0]?.replace(/[^/]*$/, "") ?? "";
@@ -45,13 +46,7 @@ async function results(): Promise<void> {
   }
   app.replaceChildren(renderNotice("info", "Loading lab results…"));
   const client = await FHIR.oauth2.ready();
-  const scopes = client.state.tokenResponse?.scope ?? "";
-  const [patient, { rows, notices }] = await Promise.all([client.patient.read(), loadResults(client, scopes)]);
-  app.replaceChildren(
-    renderPatientHeader(patient as fhir4.Patient),
-    ...notices.map((n) => renderNotice("info", n)),
-    renderLabTable(rows),
-  );
+  app.replaceChildren(...(await buildSessionView(client, sessionStorage)));
 }
 
 if (pageMode(location.search, sessionStorage) === "welcome") {

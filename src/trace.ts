@@ -40,21 +40,13 @@ export function mask(secret: string | undefined): string {
 
 const list = (scope: string | undefined) => (scope ?? "").split(/\s+/).filter(Boolean);
 
-/** SMART v1 permissions in v2 form, so both wordings of the same access compare equal. */
-function toV2(scope: string): string {
-  return scope
-    .replace(/^((?:patient|user|system)\/[^.]+)\.read$/, "$1.rs")
-    .replace(/^((?:patient|user|system)\/[^.]+)\.write$/, "$1.cud")
-    .replace(/^((?:patient|user|system)\/[^.]+)\.\*$/, "$1.cruds");
-}
-
 /**
  * Requested scopes the server did not grant. Launch scopes are left out: servers show those were
  * honored by sending a patient or encounter, which the context step reports.
  */
 function notGranted(requested: string[], granted: string[]): string[] {
-  const have = new Set(granted.map(toV2));
-  return requested.filter((s) => !/^launch(\/|$)/.test(s) && !covered(toV2(s), have));
+  const have = new Set(granted);
+  return requested.filter((s) => !/^launch(\/|$)/.test(s) && !covered(s, have));
 }
 
 /** Turns one launch into six explained steps. Copies named values only, and masks every secret. */

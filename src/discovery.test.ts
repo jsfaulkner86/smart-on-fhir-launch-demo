@@ -111,6 +111,13 @@ describe("checkDiscovery", () => {
   });
 });
 
+describe("scope wording", () => {
+  it.each([["patient/*.*"], ["patient/*.read"], ["patient/*.cruds"]])("treats %s as covering the requested reads", (listed) => {
+    const r = checkDiscovery({ ...goodConfig(), scopes_supported: ["launch", "openid", "fhirUser", listed] }, ehr);
+    expect(r.warnings).toEqual([]);
+  });
+});
+
 /** A fetch stand-in that records the URL and answers with a fixed response. */
 function fakeFetch(respond: () => Response | Promise<Response>) {
   const calls: string[] = [];

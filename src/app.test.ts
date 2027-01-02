@@ -29,7 +29,7 @@ describe("loadResults (Review Focus 3)", () => {
     const c = stubClient();
     const out = await loadResults(c, "launch openid patient/Observation.rs");
     expect(out.rows).toHaveLength(1);
-    expect(out.notices).toEqual(["Lab reports not permitted by the granted scopes."]);
+    expect(out.notices).toEqual(["This sign-in does not allow lab reports, so panel names are missing."]);
     expect(c.urls.some((u) => u.startsWith("DiagnosticReport"))).toBe(false);
   });
 
@@ -37,7 +37,7 @@ describe("loadResults (Review Focus 3)", () => {
     const c = stubClient();
     const out = await loadResults(c, "launch openid");
     expect(out.rows).toEqual([]);
-    expect(out.notices).toContain("Lab results not permitted by the granted scopes.");
+    expect(out.notices).toContain("This sign-in does not allow lab results, so none are shown.");
     expect(c.urls).toEqual([]);
   });
 
@@ -92,5 +92,8 @@ describe("pageMode", () => {
   it("shows the welcome page on a first visit or after Start again", () => {
     expect(pageMode("", store({}))).toBe("welcome");
     expect(pageMode("?reset=1", signedIn)).toBe("welcome");
+    expect(pageMode("?example=changed-results", signedIn)).toBe("example");
+    expect(pageMode("?example=changed-results&code=a", signedIn)).toBe("results");
+    expect(pageMode("?example=other", store({}))).toBe("welcome");
   });
 });

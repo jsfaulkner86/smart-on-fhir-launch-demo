@@ -4,19 +4,24 @@ import { el } from "./render";
 export function renderFailures(links: { launchPage: string; resultsPage: string; standaloneIss: string }): HTMLElement {
   const demos = [
     {
-      text: "Unknown server",
+      text: "A system we do not know",
       href: `${links.launchPage}?iss=${encodeURIComponent("https://unknown.example/fhir")}`,
-      note: "opens the launch page with a server that is not on the allow-list. The app refuses before any sign-in.",
+      note: "A stranger tries to open the app. It refuses before anyone signs in.",
     },
     {
-      text: "Tampered sign-in return",
+      text: "A sign-in that was tampered with",
       href: `${links.resultsPage}?code=made-up&state=tampered`,
-      note: "returns from sign-in with a state this tab never sent. The app refuses before requesting a token.",
+      note: "Someone altered the sign-in on its way back. The app stops before asking for anything.",
     },
     {
-      text: "Reduced permissions",
+      text: "Less permission",
       href: `${links.launchPage}?iss=${encodeURIComponent(links.standaloneIss)}&demo=patient-only`,
-      note: "starts a launch that asks for Patient access only. The app says what it can't show instead of failing.",
+      note: "The app may see who the patient is, but not the lab results. It says what it cannot show.",
+    },
+    {
+      text: "Results that changed",
+      href: `${links.resultsPage}?example=changed-results`,
+      note: "The lab corrects one result and takes another back. The app marks both, so neither looks like an ordinary result.",
     },
   ];
   const section = el("section", undefined, "failures");
@@ -25,9 +30,9 @@ export function renderFailures(links: { launchPage: string; resultsPage: string;
     const item = el("li");
     const a = el("a", demo.text);
     a.href = demo.href;
-    item.append(a, `: ${demo.note}`);
+    item.append(a, el("span", demo.note));
     items.append(item);
   }
-  section.append(el("h2", "See it fail safely"), items);
+  section.append(el("h2", "Now see it hold back"), items);
   return section;
 }

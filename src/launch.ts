@@ -36,6 +36,15 @@ export function planLaunch(search: string, profiles: Profile[]): LaunchPlan {
   };
 }
 
+/** The sandbox's own launch settings: a synthetic patient's chart, open in front of a synthetic clinician. */
+const CHART = [0, "dbf9798e-4b52-4cd9-a9eb-ec36149c859a", "5067298", "AUTO", 0, 0, 0, "", "", "", "", "", "", "", 0, 1, ""];
+
+/** An EHR launch from that chart, without stopping at the launcher's settings page. */
+export function chartLaunchUrl(launchPage: string, iss: string): string {
+  const launch = btoa(JSON.stringify(CHART)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return `${launchPage}?iss=${encodeURIComponent(iss)}&launch=${launch}`;
+}
+
 /** The SMART Health IT launcher, pre-filled with this app's launch page. */
 export function launcherUrl(launchPage: string): string {
   return `https://launch.smarthealthit.org/?launch_url=${encodeURIComponent(launchPage)}`;

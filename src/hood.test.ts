@@ -4,7 +4,9 @@ import type { Step, Trace } from "./trace";
 
 const step = (over: Partial<Step> = {}): Step => ({
   id: "discovery",
-  title: "Discovery",
+  title: "Is this system safe to sign in to?",
+  term: "Discovery",
+  plain: "Yes.",
   status: "ok",
   fields: [{ label: "FHIR server", value: "https://ehr.example/fhir" }],
   why: "Because.",
@@ -14,11 +16,11 @@ const step = (over: Partial<Step> = {}): Step => ({
 });
 const TRACE: Trace = [
   step(),
-  step({ id: "authorize", title: "Authorize" }),
-  step({ id: "token", title: "Token", status: "attention" }),
-  step({ id: "identity", title: "Identity" }),
-  step({ id: "context", title: "Context", status: "not-run" }),
-  step({ id: "fhir", title: "FHIR reads" }),
+  step({ id: "authorize", title: "What did it ask for?" }),
+  step({ id: "token", title: "What may it see?", status: "attention" }),
+  step({ id: "identity", title: "Who?" }),
+  step({ id: "context", title: "Which patient?", status: "not-run" }),
+  step({ id: "fhir", title: "What did it read?" }),
 ];
 
 beforeEach(() => document.body.replaceChildren());
@@ -27,12 +29,12 @@ describe("renderHood", () => {
   it("shows six numbered steps with their status in words", () => {
     const el = renderHood(TRACE);
     expect([...el.querySelectorAll("h3")].map((h) => h.textContent)).toEqual([
-      "1. Discovery",
-      "2. Authorize",
-      "3. Token",
-      "4. Identity",
-      "5. Context",
-      "6. FHIR reads",
+      "1. Is this system safe to sign in to?",
+      "2. What did it ask for?",
+      "3. What may it see?",
+      "4. Who?",
+      "5. Which patient?",
+      "6. What did it read?",
     ]);
     expect([...el.querySelectorAll(".step .badge")].map((b) => b.textContent)).toEqual([
       "Passed",
@@ -42,6 +44,17 @@ describe("renderHood", () => {
       "Did not run",
       "Passed",
     ]);
+  });
+
+  it("leads with the plain answer and keeps the rest closed until asked", () => {
+    const el = renderHood([step()]);
+    expect(el.querySelector(".plain")?.textContent).toBe("Yes.");
+    const more = el.querySelector("details.more") as HTMLDetailsElement;
+    expect(more.open).toBe(false);
+    expect(more.querySelector("summary")?.textContent).toBe("See the technical detail");
+    expect(more.querySelector("h4")?.textContent).toBe("Discovery");
+    expect(more.querySelector("dl")).not.toBeNull();
+    expect(more.querySelector(".why")).not.toBeNull();
   });
 
   it("shows each value, the explanation, and links to the spec and the code", () => {
@@ -67,9 +80,9 @@ describe("renderHood", () => {
     ]);
     const rows = [...el.querySelectorAll(".request")].map((r) => r.querySelector(".summary")?.textContent);
     expect(rows).toEqual(["GET Observation?patient=1 · 12 ms · 3 entries", "GET DiagnosticReport · 7 ms · Failed: 500 error"]);
-    expect(el.querySelectorAll("details")).toHaveLength(1);
+    expect(el.querySelectorAll(".request details")).toHaveLength(1);
     expect(el.querySelector("pre")).toBeNull();
-    const details = el.querySelector("details") as HTMLDetailsElement;
+    const details = el.querySelector(".request details") as HTMLDetailsElement;
     for (const open of [true, false, true]) {
       details.open = open;
       details.dispatchEvent(new Event("toggle"));
@@ -83,7 +96,7 @@ describe("renderHood", () => {
     const el = renderHood([
       step({ fields: [{ label: "User", value: evil }], requests: [{ path: evil, ms: 1, ok: true, body: { name: evil } }] }),
     ]);
-    const details = el.querySelector("details") as HTMLDetailsElement;
+    const details = el.querySelector(".request details") as HTMLDetailsElement;
     details.open = true;
     details.dispatchEvent(new Event("toggle"));
     expect(el.querySelector("img")).toBeNull();
@@ -97,7 +110,7 @@ describe("renderTabs", () => {
   const setup = () => {
     const el = renderTabs([
       { id: "labs", label: "Lab results", panel: panel("labs here") },
-      { id: "hood", label: "Under the hood", panel: panel("steps here") },
+      { id: "hood", label: "How it was checked", panel: panel("steps here") },
       { id: "third", label: "Third", panel: panel("third here") },
     ]);
     document.body.append(el);

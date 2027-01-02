@@ -30,7 +30,7 @@ async function view(client: SessionClient, identity: Identity = VERIFIED) {
   const root = document.createElement("div");
   root.append(...(await buildSessionView(client, noStorage, async () => identity)));
   const status = (title: string) =>
-    [...root.querySelectorAll(".step")].find((s) => s.querySelector("h3")?.textContent?.endsWith(title))?.querySelector(".badge")
+    [...root.querySelectorAll(".step")].find((s) => s.querySelector("h4")?.textContent === title)?.querySelector(".badge")
       ?.textContent;
   return { root, status };
 }
@@ -73,7 +73,7 @@ describe("buildSessionView", () => {
 
   it("does not say a patient has no results when the app was not allowed to look", async () => {
     const { root } = await view(stubClient({ scope: "launch openid fhirUser patient/Patient.r" }));
-    expect(root.textContent).toContain("Lab results not permitted by the granted scopes.");
+    expect(root.textContent).toContain("This sign-in does not allow lab results, so none are shown.");
     expect(root.textContent).not.toContain("No lab results found");
   });
 

@@ -26,7 +26,7 @@ export async function loadResults(client: LabClient, scopes: string): Promise<{ 
   const id = client.patient.id;
   if (!id) return { rows: [], notices: ["No patient was selected during launch."] };
   if (!canSearch(scopes, "Observation")) {
-    return { rows: [], notices: ["Lab results not permitted by the granted scopes."] };
+    return { rows: [], notices: ["This sign-in does not allow lab results, so none are shown."] };
   }
   const request = (url: string) => client.request(url) as Promise<fhir4.Bundle>;
   const patient = `patient=${encodeURIComponent(id)}`;
@@ -48,7 +48,7 @@ export async function loadResults(client: LabClient, scopes: string): Promise<{ 
     reports = dr.resources;
     notices.push(...dr.issues);
   } else {
-    notices.push("Lab reports not permitted by the granted scopes.");
+    notices.push("This sign-in does not allow lab reports, so panel names are missing.");
   }
   return { rows: toRows(obs.resources, reports), notices };
 }
@@ -56,12 +56,13 @@ export async function loadResults(client: LabClient, scopes: string): Promise<{ 
 /**
  * Which view index.html shows. "results" when the server has just sent the user back, or when a
  * finished sign-in is stored for this tab; otherwise the welcome page (first visit, Start again,
- * or a sign-in that never finished).
+ * or a sign-in that never finished). "example" shows made-up results, and leaves any sign-in alone.
  */
-export function pageMode(search: string, storage: Pick<Storage, "getItem">): "welcome" | "results" {
+export function pageMode(search: string, storage: Pick<Storage, "getItem">): "welcome" | "results" | "example" {
   const params = new URLSearchParams(search);
   if (params.has("reset")) return "welcome";
   if (params.has("code") || params.has("error")) return "results";
+  if (params.get("example") === "changed-results") return "example";
   try {
     const key = JSON.parse(storage.getItem("SMART_KEY") ?? "null");
     const state = typeof key === "string" ? JSON.parse(storage.getItem(key) ?? "null") : null;

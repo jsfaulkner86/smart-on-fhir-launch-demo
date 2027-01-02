@@ -40,17 +40,20 @@ function renderStep(step: Step, index: number): HTMLElement {
 
   const values = el("dl");
   for (const field of step.fields) values.append(el("dt", field.label), el("dd", field.value));
-  section.append(head, values);
+  // The plain answer comes first. Everything technical waits until it is asked for.
+  const more = el("details", undefined, "more");
+  more.append(el("summary", "See the technical detail"), el("h4", step.term), values);
+  section.append(head, el("p", step.plain, "plain"), more);
 
   if (step.requests?.length) {
     const requests = el("ol", undefined, "requests");
     requests.append(...step.requests.map(renderRequest));
-    section.append(requests);
+    more.append(requests);
   }
 
   const links = el("p", undefined, "note");
   links.append(link(step.spec, "Specification"), " · ", link(step.source, "Source code"));
-  section.append(el("p", `Why it matters: ${step.why}`, "why"), links);
+  more.append(el("p", `Why it matters: ${step.why}`, "why"), links);
   return section;
 }
 
@@ -60,8 +63,8 @@ export function renderHood(trace: Trace): HTMLElement {
   const steps = el("ol", undefined, "steps");
   steps.append(...trace.map(renderStep));
   section.append(
-    el("h2", "Under the hood"),
-    el("p", "What this launch sent and received, in order. Tokens, codes and other secrets are hidden.", "note"),
+    el("h2", "How it was checked"),
+    el("p", "Six questions the app answered before it showed anything. These are from your own visit, not a recording.", "note"),
     steps,
   );
   return section;

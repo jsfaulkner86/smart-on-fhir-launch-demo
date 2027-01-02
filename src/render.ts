@@ -14,7 +14,7 @@ export function renderPatientHeader(p: fhir4.Patient): HTMLElement {
   header.append(
     el("h1", shown || "Unnamed patient"),
     el("p", `Born ${p.birthDate ?? NOT_PROVIDED}`),
-    el("p", "Synthetic sandbox patient: test data only, not a real person.", "note"),
+    el("p", "Synthetic sandbox patient: invented for testing, not a real person.", "note"),
   );
   return header;
 }
@@ -57,8 +57,11 @@ export function renderLabTable(rows: LabRow[]): HTMLElement {
     table.tBodies[0]?.append(tr);
   }
   const scroll = el("div", undefined, "table-scroll");
+  scroll.tabIndex = 0; // so the keyboard can scroll it on a narrow screen
+  scroll.setAttribute("role", "region");
+  scroll.setAttribute("aria-label", "Lab results table");
   scroll.append(table);
-  section.append(scroll);
+  section.append(el("p", "Shown as the lab sent them, with no conversions and no judgments added.", "note"), scroll);
   return section;
 }
 

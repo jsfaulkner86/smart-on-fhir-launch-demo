@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 /**
@@ -25,12 +26,13 @@ async function expectLabResults(page: Page) {
 
 /** Opens Under the hood and checks the six steps, this launch's identity, and that no token is on the page. */
 async function expectUnderTheHood(page: Page, fhirUser: string) {
-  const step = (title: string) => page.locator(".step").filter({ has: page.getByRole("heading", { name: title }) });
-  await page.getByRole("tab", { name: "Under the hood" }).click();
+  const step = (title: string) => page.locator(".step").filter({ has: page.locator("h4", { hasText: title }) });
+  await page.getByRole("tab", { name: "How it was checked" }).click();
   await expect(page.locator(".step")).toHaveCount(6);
   await expect(page.locator(".step .badge")).toHaveText(Array(6).fill("Passed"));
   await expect(step("Identity")).toContainText(fhirUser);
 
+  for (const more of await page.locator(".more > summary").all()) await more.click();
   await page.locator(".request details").first().click(); // include raw JSON in the check below
   const tokens = await page.evaluate(() => {
     const session = JSON.parse(sessionStorage.getItem(JSON.parse(sessionStorage.getItem("SMART_KEY") ?? '""')) ?? "{}");
@@ -43,7 +45,7 @@ async function expectUnderTheHood(page: Page, fhirUser: string) {
   }
 
   await page.reload();
-  await page.getByRole("tab", { name: "Under the hood" }).click();
+  await page.getByRole("tab", { name: "How it was checked" }).click();
   await expect(page.locator(".step .badge")).toHaveText(Array(6).fill("Passed"));
 }
 
@@ -73,7 +75,7 @@ test("the signed-in page fits a phone screen", async ({ page }) => {
   await expectLabResults(page);
   const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(await overflow()).toBe(0);
-  await page.getByRole("tab", { name: "Under the hood" }).click();
+  await page.getByRole("tab", { name: "How it was checked" }).click();
   expect(await overflow()).toBe(0);
 });
 
@@ -113,7 +115,7 @@ test("a patient-only launch explains what it can't show, and never asks for resu
   const iss = encodeURIComponent(`${SANDBOX}/sim/${sim(settings(3, 1))}/fhir`);
   await page.goto(`launch.html?iss=${iss}&demo=patient-only`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Tremblay/, { timeout: 30_000 });
-  await expect(page.getByText("Lab results not permitted by the granted scopes.")).toBeVisible();
+  await expect(page.getByText("This sign-in does not allow lab results, so none are shown.")).toBeVisible();
   await expect(page.getByText("No lab results found")).toHaveCount(0);
   expect(searches).toEqual([]);
 });
@@ -122,10 +124,10 @@ test("safe failures keep the visitor's session", async ({ page }) => {
   await page.goto(`launch.html?iss=${encodeURIComponent(`${SANDBOX}/fhir`)}&launch=${sim(settings(0, 0))}`);
   await expectLabResults(page);
   for (const [name, message] of [
-    ["Tampered sign-in return", "No token was requested."],
-    ["Unknown server", "not configured to connect to unknown.example"],
+    ["A sign-in that was tampered with", "stopped before asking for anything"],
+    ["A system we do not know", "not configured to connect to unknown.example"],
   ] as const) {
-    await page.getByRole("tab", { name: "Under the hood" }).click();
+    await page.getByRole("tab", { name: "How it was checked" }).click();
     await page.getByRole("link", { name }).click();
     await expect(page.getByRole("alert")).toContainText(message);
     await page.getByRole("link", { name: "Go back" }).click();
@@ -135,7 +137,7 @@ test("safe failures keep the visitor's session", async ({ page }) => {
 
 test("the welcome page offers the safe failures", async ({ page }) => {
   await page.goto("index.html");
-  await expect(page.getByRole("heading", { name: "See it fail safely" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Now see it hold back" })).toBeVisible();
 });
 
 test("a token error that echoes the code does not show it", async ({ page }) => {
@@ -156,3 +158,41 @@ test("a token error that echoes the code does not show it", async ({ page }) => 
   await expect(page.getByRole("alert")).toContainText("[hidden]");
   expect(await page.content()).not.toMatch(/code-secret|verifier-secret/);
 });
+
+test("one click opens the app from a chart, on the right patient", async ({ page }) => {
+  await page.goto("index.html");
+  await page.getByRole("link", { name: "Open the app from a chart" }).click();
+  await expectLabResults(page);
+  await page.getByRole("tab", { name: "How it was checked" }).click();
+  await expect(page.locator(".step").nth(4)).toContainText("Nobody had to search for the name again.");
+});
+
+test("shows results that changed, without losing the session", async ({ page }) => {
+  await page.goto("index.html");
+  await page.getByRole("link", { name: "Results that changed" }).click();
+  await expect(page.getByText("These results are made up")).toBeVisible();
+  await expect(page.locator("tr.withdrawn")).toContainText("Withdrawn");
+  await page.getByRole("link", { name: "Go back" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("What has to go right?");
+});
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`accessible in ${colorScheme} mode, and fits a phone`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.setViewportSize({ width: 360, height: 800 });
+    const check = async () => {
+      expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+    };
+    await page.goto("index.html?example=changed-results");
+    await check();
+    await page.goto("index.html");
+    await check();
+    await page.getByRole("link", { name: "Open the app from a chart" }).click();
+    await expectLabResults(page);
+    await check();
+    await page.getByRole("tab", { name: "How it was checked" }).click();
+    for (const more of await page.locator(".more > summary").all()) await more.click();
+    await check();
+  });
+}

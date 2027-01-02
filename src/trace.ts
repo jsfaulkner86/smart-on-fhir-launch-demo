@@ -7,7 +7,12 @@ export type Field = { label: string; value: string };
 export type StepId = "discovery" | "authorize" | "token" | "identity" | "context" | "fhir";
 export type Step = {
   id: StepId;
+  /** A question anyone would ask. */
   title: string;
+  /** What the specification calls this step. */
+  term: string;
+  /** The answer in everyday words, built from what this launch sent and received. */
+  plain: string;
   status: "ok" | "attention" | "not-run";
   /** What this launch sent or received. Secrets are already masked. */
   fields: Field[];
@@ -49,6 +54,54 @@ function notGranted(requested: string[], granted: string[]): string[] {
   return requested.filter((s) => !/^launch(\/|$)/.test(s) && !covered(s, have));
 }
 
+const joined = (items: string[]) => 
+  items.length > 2 ? `${items.slice(0, -1).join(", ")}, and ${items.at(-1)}` : items.join(" and ");
+
+const KINDS: Record<string, string> = {
+  Patient: "basic details",
+  Observation: "measurements such as lab results",
+  DiagnosticReport: "test reports",
+};
+
+function askedFor(requested: string[]): string {
+  const data = requested
+    .map((s) => /^(?:patient|user|system)\/(\w+|\*)\.([a-z*]+)/.exec(s))
+    .filter((m) => m !== null);
+  if (data.length === 0) return "The request was not recorded this time.";
+  const kinds = joined([...new Set(data.map((m) => KINDS[m[1] as string] ?? "other information"))]);
+  const readOnly = data.every((m) => /^(r|s|rs|read)$/.test(m[2] as string));
+  return `To read one patient's ${kinds}.${readOnly ? " It did not ask to change anything." : ""}`;
+}
+
+function allowed(granted: string[], missing: string[], expiresIn: number | undefined): string {
+  if (granted.length === 0) return "The record system did not say, so the app does not assume.";
+  if (missing.length > 0) return "Less than it asked for, so it shows what it can and says what is missing.";
+  return `Everything it asked for.${expiresIn ? ` The permission runs out after ${Math.round(expiresIn / 60)} minutes.` : ""}`;
+}
+
+function who(identity: Identity): string {
+  if (identity.status !== "verified") return "Not confirmed, so the app does not say who it is.";
+  const kind = identity.fhirUser?.split("/").at(-2);
+  const person = { Practitioner: "A member of the care team", PractitionerRole: "A member of the care team", Patient: "The patient", RelatedPerson: "Someone acting for the patient" }[kind ?? ""];
+  return person
+    ? `${person}. The app confirmed this instead of taking it on trust.`
+    : "Someone the record system vouches for, though it did not say who.";
+}
+
+function whichPatient(patient: string | undefined, launch: DiscoverySummary["launch"] | undefined): string {
+  if (!patient) return "None was selected, so nothing was shown.";
+  if (launch === "ehr") return "The one whose chart was open. Nobody had to search for the name again.";
+  return launch === "standalone" ? "The one chosen at sign-in." : "The one the record system named.";
+}
+
+function whatWasRead(requests: RecordedRequest[]): string {
+  const failed = requests.filter((r) => !r.ok).length;
+  if (requests.length === 0) return "Nothing was read.";
+  if (failed > 0) return `${failed} of ${requests.length} requests failed. The app says so instead of passing off part of the answer as all of it.`;
+  if (requests.length === 1) return "It asked for this patient's information once, and that worked.";
+  return `It asked for this patient's information ${requests.length} times, and it worked each time.`;
+}
+
 /** Turns one launch into six explained steps. Copies named values only, and masks every secret. */
 export function buildTrace({
   session,
@@ -70,7 +123,11 @@ export function buildTrace({
   return [
     {
       id: "discovery",
-      title: "Discovery",
+      title: "Can this record system sign people in safely?",
+      term: "Discovery",
+      plain: discovery
+        ? "Yes. The app read how this system handles sign-in, and it has the protections the app insists on."
+        : "This was not recorded for this visit.",
       status: discovery ? "ok" : "not-run",
       fields: discovery
         ? [
@@ -88,7 +145,9 @@ export function buildTrace({
     },
     {
       id: "authorize",
-      title: "Authorize",
+      title: "What did the app ask for?",
+      term: "Authorize",
+      plain: askedFor(list(session.scope)),
       status: "ok",
       fields: [
         f("Launch type", launch ?? undefined),
@@ -105,7 +164,9 @@ export function buildTrace({
     },
     {
       id: "token",
-      title: "Token",
+      title: "What is it allowed to see?",
+      term: "Token",
+      plain: allowed(granted, missing, token.expires_in),
       status: token.access_token && granted.length > 0 && missing.length === 0 ? "ok" : "attention",
       fields: [
         f("Access token", mask(token.access_token)),
@@ -120,7 +181,9 @@ export function buildTrace({
     },
     {
       id: "identity",
-      title: "Identity",
+      title: "Who is signed in?",
+      term: "Identity",
+      plain: who(identity),
       status: identity.status === "verified" ? "ok" : "attention",
       fields:
         identity.status === "verified"
@@ -136,7 +199,9 @@ export function buildTrace({
     },
     {
       id: "context",
-      title: "Context",
+      title: "Which patient is this?",
+      term: "Context",
+      plain: whichPatient(token.patient, discovery?.launch),
       status: token.patient ? "ok" : "attention",
       fields: [f("Patient", token.patient), f("Encounter", token.encounter)],
       why: "The server sends the selected patient alongside the token, so the app opens on the right chart. An EHR launch can also carry the current encounter.",
@@ -145,7 +210,9 @@ export function buildTrace({
     },
     {
       id: "fhir",
-      title: "FHIR reads",
+      title: "What did it read?",
+      term: "FHIR reads",
+      plain: whatWasRead(requests),
       status: requests.length === 0 ? "not-run" : requests.every((r) => r.ok) ? "ok" : "attention",
       fields: [f("Requests", requests.length === 0 ? "No FHIR requests were made" : String(requests.length))],
       why: "Each request carries the access token, and the server returns only what it allows. Searches come back in pages, so the app follows each next link instead of assuming the first page is everything.",

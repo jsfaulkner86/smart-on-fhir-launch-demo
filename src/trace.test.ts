@@ -63,6 +63,52 @@ describe("buildTrace", () => {
     expect(trace.map((s) => s.status)).toEqual(["ok", "ok", "ok", "ok", "ok", "ok"]);
   });
 
+  const plain = (input: typeof INPUT, id: StepId) => step(input, id).plain;
+  const withToken = (change: object) => ({ ...INPUT, session: { ...SESSION, tokenResponse: { ...SESSION.tokenResponse, ...change } } });
+
+  it("answers six plain questions, with no technical terms", () => {
+    const cases = [INPUT, { ...INPUT, discovery: null }, { ...INPUT, requests: [] }, granting(undefined), granting("openid patient/Patient.r"),
+      { ...INPUT, identity: { status: "not-verified" as const, reason: "x" } }, withToken({ patient: undefined, expires_in: undefined })];
+    for (const input of cases) {
+      const trace = buildTrace(input);
+      expect(trace.every((s) => s.title.endsWith("?"))).toBe(true);
+      for (const s of trace) expect(`${s.title} ${s.plain}`).not.toMatch(/token|scope|FHIR|SMART|PKCE|OAuth|server|launch|endpoint|undefined|patient\//i);
+    }
+  });
+  it("says what was asked for, from the request itself", () => {
+    expect(plain(INPUT, "authorize")).toBe("To read one patient's basic details and measurements such as lab results. It did not ask to change anything.");
+    const basic = { ...INPUT, session: { ...SESSION, scope: "launch openid patient/Patient.r" } };
+    expect(plain(basic, "authorize")).toBe("To read one patient's basic details. It did not ask to change anything.");
+    const writes = { ...INPUT, session: { ...SESSION, scope: "patient/Observation.cruds" } };
+    expect(plain(writes, "authorize")).not.toContain("did not ask to change");
+  });
+  it("says what it may see, and never claims more than it was told", () => {
+    expect(plain(INPUT, "token")).toBe("Everything it asked for. The permission runs out after 60 minutes.");
+    expect(plain(withToken({ expires_in: undefined }), "token")).toBe("Everything it asked for.");
+    expect(plain(granting("openid fhirUser patient/Patient.r"), "token")).toBe("Less than it asked for, so it shows what it can and says what is missing.");
+    expect(plain(granting(undefined), "token")).toBe("The record system did not say, so the app does not assume.");
+  });
+  it("says who signed in only when that was confirmed", () => {
+    const as = (fhirUser: string | null) => plain({ ...INPUT, identity: { status: "verified", issuer: SERVER, fhirUser } }, "identity");
+    expect(as("Practitioner/1")).toBe("A member of the care team. The app confirmed this instead of taking it on trust.");
+    expect(as("https://ehr.example/fhir/Patient/1")).toBe("The patient. The app confirmed this instead of taking it on trust.");
+    expect(as(null)).toBe("Someone the record system vouches for, though it did not say who.");
+    expect(plain({ ...INPUT, identity: { status: "not-verified", reason: "x" } }, "identity")).toBe("Not confirmed, so the app does not say who it is.");
+  });
+  it("says how the patient was chosen", () => {
+    expect(plain(INPUT, "context")).toBe("The one whose chart was open. Nobody had to search for the name again.");
+    expect(plain({ ...INPUT, discovery: { ...DISCOVERY, launch: "standalone" } }, "context")).toBe("The one chosen at sign-in.");
+    expect(plain({ ...INPUT, discovery: null }, "context")).toBe("The one the record system named.");
+    expect(plain(withToken({ patient: undefined }), "context")).toBe("None was selected, so nothing was shown.");
+  });
+  it("counts what was read, and admits failures", () => {
+    expect(plain(INPUT, "fhir")).toBe("It asked for this patient's information once, and that worked.");
+    const two = [...INPUT.requests, { path: "Observation", ms: 1, ok: true }];
+    expect(plain({ ...INPUT, requests: two }, "fhir")).toBe("It asked for this patient's information 2 times, and it worked each time.");
+    expect(plain({ ...INPUT, requests: [...two, { path: "x", ms: 1, ok: false }] }, "fhir")).toBe("1 of 3 requests failed. The app says so instead of passing off part of the answer as all of it.");
+    expect(plain({ ...INPUT, requests: [] }, "fhir")).toBe("Nothing was read.");
+  });
+
   it("never carries a secret", () => {
     const session = {
       ...SESSION,

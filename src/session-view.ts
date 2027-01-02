@@ -78,7 +78,7 @@ export async function buildSessionView(
     ...top,
     renderTabs([
       { id: "labs", label: "Lab results", panel: labPanel },
-      { id: "hood", label: "Under the hood", panel: renderHood(trace) },
+      { id: "hood", label: "How it was checked", panel: renderHood(trace) },
     ]),
   ];
 }

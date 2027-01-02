@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planLaunch } from "./launch";
+import { chartLaunchUrl, planLaunch } from "./launch";
 import { loadProfiles } from "./profiles";
 
 const ps = loadProfiles({});
@@ -38,6 +38,15 @@ describe("planLaunch", () => {
 
   it("asks the user to start from the launcher when opened with no iss (Review Focus 5)", () => {
     expect(planLaunch("", ps)).toEqual({ kind: "no-iss" });
+  });
+});
+
+describe("one-click chart launch", () => {
+  it("is an ordinary EHR launch that passes the same checks", () => {
+    const url = new URL(chartLaunchUrl("https://app.example/launch.html", ISS));
+    expect(url.origin + url.pathname).toBe("https://app.example/launch.html");
+    const plan = planLaunch(url.search, ps);
+    expect(plan.kind === "authorize" && plan.options).toMatchObject({ iss: ISS, pkceMode: "required", scope: expect.stringMatching(/^launch /) });
   });
 });
 

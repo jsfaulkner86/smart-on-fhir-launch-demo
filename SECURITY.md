@@ -2,7 +2,7 @@
 
 ## Never send patient data
 
-This project uses **synthetic data and public vendor sandboxes only**. Do not include real patient information (PHI), real credentials, client IDs or production endpoints in issues, pull requests, discussions or attachments. Anything that looks like real patient data will be deleted.
+This project uses **synthetic data and public sandboxes only**. Do not include real patient information (PHI), real credentials, client IDs or production endpoints in issues, pull requests, discussions or attachments. Anything that looks like real patient data will be deleted.
 
 ## Reporting a vulnerability
 

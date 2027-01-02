@@ -12,14 +12,27 @@ describe("loadProfiles", () => {
     });
   });
 
-  it("adds a vendor profile when both its server and client ID are set", () => {
-    const ps = loadProfiles({ VITE_EPIC_ISS: "https://x/api/FHIR/R4", VITE_EPIC_CLIENT_ID: "abc" });
-    expect(ps.find((p) => p.id === "epic")).toMatchObject({ iss: "https://x/api/FHIR/R4", clientId: "abc" });
+  const OTHER = { VITE_SYSTEM_1_ISS: "https://x.example/fhir/r4", VITE_SYSTEM_1_CLIENT_ID: "abc" };
+
+  it("adds another record system when both its server and client ID are set", () => {
+    expect(loadProfiles(OTHER)[1]).toEqual({
+      id: "system-1", label: "Record system 1", iss: "https://x.example/fhir/r4", clientId: "abc", smartVersion: 2, tested: null,
+    });
   });
 
-  it("leaves a vendor profile out when only one of the pair is set", () => {
-    expect(loadProfiles({ VITE_EPIC_ISS: "https://x/api/FHIR/R4" }).map((p) => p.id)).not.toContain("epic");
-    expect(loadProfiles({ VITE_ECW_CLIENT_ID: "abc" }).map((p) => p.id)).not.toContain("ecw");
+  it("takes an optional name and the older SMART version", () => {
+    const ps = loadProfiles({ ...OTHER, VITE_SYSTEM_1_LABEL: "Our test system", VITE_SYSTEM_1_SMART_VERSION: "1" });
+    expect(ps[1]).toMatchObject({ label: "Our test system", smartVersion: 1 });
+  });
+
+  it("takes several, and a gap in the numbering does not hide the rest", () => {
+    const ps = loadProfiles({ ...OTHER, VITE_SYSTEM_3_ISS: "https://y.example/r4", VITE_SYSTEM_3_CLIENT_ID: "def" });
+    expect(ps.map((p) => p.id)).toEqual(["smart-health-it", "system-1", "system-3"]);
+  });
+
+  it("leaves a record system out when only one of the pair is set", () => {
+    expect(loadProfiles({ VITE_SYSTEM_1_ISS: "https://x.example/fhir/r4" })).toHaveLength(1);
+    expect(loadProfiles({ VITE_SYSTEM_2_CLIENT_ID: "abc", VITE_SYSTEM_2_ISS: " " })).toHaveLength(1);
   });
 });
 
@@ -54,9 +67,10 @@ describe("resolveProfile", () => {
     expect(resolveProfile("http://launch.smarthealthit.org/v/r4/sim/abc/fhir", ps)).toBeNull();
   });
 
-  it("does not accept sim paths for vendor profiles", () => {
-    const vs = loadProfiles({ VITE_EPIC_ISS: "https://x.example/api/FHIR/R4", VITE_EPIC_CLIENT_ID: "abc" });
-    expect(resolveProfile("https://x.example/api/sim/abc/FHIR/R4", vs)).toBeNull();
+  it("does not accept sim paths for other record systems", () => {
+    const vs = loadProfiles({ VITE_SYSTEM_1_ISS: "https://x.example/api/fhir", VITE_SYSTEM_1_CLIENT_ID: "abc" });
+    expect(resolveProfile("https://x.example/api/sim/abc/fhir", vs)).toBeNull();
+    expect(resolveProfile("https://x.example/api/fhir", vs)?.id).toBe("system-1");
   });
 
   it("refuses text that is not a URL", () => {

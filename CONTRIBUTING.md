@@ -5,9 +5,10 @@ Bug reports, sandbox reports and pull requests are welcome.
 ## Ground rules
 
 - **Sandbox data only.** Never use real patient data, real credentials or production endpoints. See [SECURITY.md](SECURITY.md).
-- **No secrets in git.** Vendor client IDs go in `.env.local`, which is git-ignored. `.env.example` shows the names.
+- **No secrets in git.** Client IDs go in `.env.local`, which is git-ignored. `.env.example` shows the names.
 - **Display what the lab sent.** No unit conversion, no derived flags, and missing data says "not provided". Changes to these rules start with a test in `src/labs.test.ts`.
-- **Cite the source** for vendor-specific behavior: the vendor's own developer documentation, or the [SMART App Launch](https://hl7.org/fhir/smart-app-launch/) specification.
+- **No vendor names** in code, tests or documents. Describe the behavior instead.
+- **Cite the source** for how a record system behaves: its own developer documentation, or the [SMART App Launch](https://hl7.org/fhir/smart-app-launch/) specification.
 
 ## Development
 

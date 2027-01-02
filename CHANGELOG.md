@@ -16,6 +16,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Changed
 
+- **Vendor-neutral.** No record-system vendor is named in code, tests or documents. The vendor settings in `.env.local` are now numbered (`VITE_SYSTEM_1_ISS`, `VITE_SYSTEM_1_CLIENT_ID`, and optional `_LABEL` and `_SMART_VERSION`), for up to nine systems. **Breaking** if you had filled in the old ones.
 - The demo and README open in plain language. The six launch steps are now questions with plain answers, built from the visitor's own launch, with the technical detail one click away. The tab is now called **How it was checked**.
 - If a FHIR read fails, the page shows the error alongside the launch steps instead of replacing everything. Lab results are not shown without their patient, and "No lab results found" appears only after a search was made.
 - Discovery no longer warns about scopes that a server lists in SMART v1 wording, such as `patient/*.*`.
@@ -36,7 +37,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Lab results table that shows values, units and reference ranges as sent, marks corrected, preliminary and withdrawn results, and says "not provided" for missing data.
 - Follows search paging (newest first, up to 20 pages, with a notice if more exist), shows server warnings, and explains when the server grants fewer scopes than requested.
 - Unit tests, and browser tests that run both launch types against the public SMART Health IT sandbox in CI.
-- Optional vendor sandbox profiles (Epic, athenahealth, eClinicalWorks) configured from `.env.local`.
+- Optional profiles for other record systems, configured from `.env.local`.
 - Live demo build for GitHub Pages, contributor guide, security policy, code of conduct, issue forms, Dependabot.
 
 [Unreleased]: https://github.com/jsfaulkner86/smart-on-fhir-launch-demo/compare/v0.1.0...HEAD

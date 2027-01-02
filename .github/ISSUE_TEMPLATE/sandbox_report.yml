@@ -1,23 +1,18 @@
 name: Sandbox report
-description: Report how this app behaves against a vendor's public sandbox (for the README status table).
+description: Report how this app behaves against a record system's public sandbox (for the README status table).
 labels: [sandbox]
 body:
-  - type: dropdown
-    id: vendor
+  - type: input
+    id: system
     attributes:
-      label: Vendor sandbox
-      options:
-        - Epic
-        - athenahealth
-        - eClinicalWorks
-        - Other
+      label: Which public sandbox
     validations:
       required: true
   - type: textarea
     id: result
     attributes:
       label: What worked and what differed
-      description: Launch type, scopes granted, whether labs and reports loaded, and any quirk. Link the vendor documentation you relied on.
+      description: Launch type, scopes granted, whether labs and reports loaded, and any quirk. Link the documentation you relied on.
     validations:
       required: true
   - type: checkboxes

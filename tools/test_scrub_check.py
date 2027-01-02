@@ -20,7 +20,7 @@ def test_matches_inside_domain():
 
 
 def test_clean_text_has_no_hits():
-    assert find_hits("Epic on FHIR sandbox", ["acmehealth"]) == []
+    assert find_hits("A public FHIR sandbox", ["acmehealth"]) == []
 
 
 def test_missing_terms_file_exits_2(tmp_path, monkeypatch):

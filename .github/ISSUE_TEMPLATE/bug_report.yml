@@ -8,9 +8,7 @@ body:
       label: Which sandbox
       options:
         - SMART Health IT public sandbox
-        - Epic sandbox
-        - athenahealth sandbox
-        - eClinicalWorks sandbox
+        - Another record system's sandbox
     validations:
       required: true
   - type: textarea

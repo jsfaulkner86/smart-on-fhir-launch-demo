@@ -182,11 +182,9 @@ A sandbox is marked tested only after a real, recorded run.
 | Sandbox | Status | What was checked |
 |---|---|---|
 | SMART Health IT public sandbox | ✅ tested 2026-12-09 | EHR and standalone launch; the results table renders with rows linked to their lab panel. Runs automatically in CI on every change. |
-| Epic sandbox | *untested* | Needs an app registration in Epic's developer portal. |
-| athenahealth sandbox | *untested* | Needs an app registration in athenahealth's developer portal. |
-| eClinicalWorks sandbox | *untested* | Needs an app registration in eClinicalWorks' developer portal. |
+| Any other record system | *untested* | Needs an app registration with that system. |
 
-To try a vendor sandbox, register your own app in that vendor's portal, copy `.env.example` to `.env.local`, and fill in the server address and client ID. The vendor profile then appears on the allow-list. Never commit `.env.local`.
+No vendor is named in this project or treated differently. To try another record system, register your own app with it, copy `.env.example` to `.env.local`, and fill in its server address and client ID as `VITE_SYSTEM_1_ISS` and `VITE_SYSTEM_1_CLIENT_ID`. It then joins the allow-list; up to nine can. Never commit `.env.local`.
 
 ## Demo vs production
 
@@ -196,11 +194,11 @@ In production, the reference architecture recommends a **confidential client beh
 
 Display limits to know about: numbers are shown as the browser reads them, so a lab value sent as `0.10` appears as `0.1`; times are shown in the lab's own local time without the offset.
 
-Other things a production deployment adds: a strict Content Security Policy, server-side audit logging of every FHIR read, and per-vendor handling recorded in the [EHR comparison matrix](https://github.com/jsfaulkner86/ehr-integration-reference-architecture/blob/HEAD/playbook/ehr-comparison-matrix.md).
+Other things a production deployment adds: a strict Content Security Policy, server-side audit logging of every FHIR read, and a plan for the ways record systems differ, as in this [comparison matrix](https://github.com/jsfaulkner86/ehr-integration-reference-architecture/blob/HEAD/playbook/ehr-comparison-matrix.md).
 
 ## Roadmap
 
-- Record runs against the Epic, athenahealth and eClinicalWorks sandboxes in the status table.
+- Record runs against more record systems in the status table.
 - Group results under their DiagnosticReport panel, with a collapsible view.
 - Show result history for a test over time.
 - A backend-for-frontend variant that keeps tokens on the server.

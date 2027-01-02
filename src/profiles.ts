@@ -1,6 +1,6 @@
 /** A FHIR server this app is willing to launch against. */
 export type Profile = {
-  id: "smart-health-it" | "epic" | "athenahealth" | "ecw";
+  id: "smart-health-it" | `system-${number}`;
   label: string;
   iss: string;
   clientId: string;
@@ -26,20 +26,25 @@ const PUBLIC_SANDBOX: Profile = {
   tested: { date: "2026-12-09", checked: "EHR and standalone launch, lab results table (automated in CI)" },
 };
 
-const VENDORS: { id: Exclude<Profile["id"], "smart-health-it">; label: string; smartVersion: 1 | 2 }[] = [
-  { id: "epic", label: "Epic sandbox", smartVersion: 2 },
-  { id: "athenahealth", label: "athenahealth sandbox", smartVersion: 2 },
-  { id: "ecw", label: "eClinicalWorks sandbox", smartVersion: 1 },
-];
+/** How many other record systems can be configured. They are numbered: no vendor is named here. */
+const MAX_SYSTEMS = 9;
 
-/** The public sandbox, plus each vendor whose server and client ID are both configured. */
+/** The public sandbox, plus each numbered record system whose server and client ID are both configured. */
 export function loadProfiles(env: Env): Profile[] {
   const profiles: Profile[] = [PUBLIC_SANDBOX];
-  for (const v of VENDORS) {
-    const key = v.id.toUpperCase();
-    const iss = env[`VITE_${key}_ISS`]?.trim();
-    const clientId = env[`VITE_${key}_CLIENT_ID`]?.trim();
-    if (iss && clientId) profiles.push({ ...v, iss, clientId, tested: null });
+  for (let n = 1; n <= MAX_SYSTEMS; n++) {
+    const setting = (name: string) => env[`VITE_SYSTEM_${n}_${name}`]?.trim();
+    const iss = setting("ISS");
+    const clientId = setting("CLIENT_ID");
+    if (!iss || !clientId) continue;
+    profiles.push({
+      id: `system-${n}`,
+      label: setting("LABEL") || `Record system ${n}`,
+      iss,
+      clientId,
+      smartVersion: setting("SMART_VERSION") === "1" ? 1 : 2,
+      tested: null,
+    });
   }
   return profiles;
 }
